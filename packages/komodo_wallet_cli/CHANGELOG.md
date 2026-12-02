@@ -1,3 +1,7 @@
+## 0.6.2
+
+- Update the wallet build transformer dependency.
+
 ## 0.6.1 (2026-10-28)
 
  - **CHORE**(deps): align SDK 0.9.0 workspace dependency constraints.

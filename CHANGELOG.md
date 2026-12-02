@@ -3,7 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
-## Unreleased
+## SDK 0.10.0 release candidate
+
+See the [migration guide and package versions](docs/RELEASE_0.10.0.md) and
+[release checklist](docs/RELEASE_0.10.0_CHECKLIST.md).
 
 ### Additions
 

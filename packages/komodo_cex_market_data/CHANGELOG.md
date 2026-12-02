@@ -1,3 +1,7 @@
+## 0.3.0
+
+- Use provider-aware price history bounds, shared fetches, cache reuse and fallback.
+
 ## Unreleased
 
  - **FIX**(coinpaprika): start history requests at the first UTC midnight the

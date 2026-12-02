@@ -1,3 +1,7 @@
+## 0.6.0
+
+- Resolve Solana catalog entries and keep wallet capability and startup catalog policy in sync.
+
 ## 0.5.0 (2026-10-28)
 
 Unpublished SDK 0.9.0 candidate; updated 4 November 2026 for accepted RC inputs.

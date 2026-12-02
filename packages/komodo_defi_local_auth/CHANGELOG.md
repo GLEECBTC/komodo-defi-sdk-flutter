@@ -1,3 +1,7 @@
+## 0.8.0
+
+- **BREAKING**: Extend `IAuthService` for resumable provisioning, fresh credential verification and committed deletion cleanup.
+
 ## 0.7.0 (2026-10-28)
 
 Unpublished SDK 0.9.0 candidate; updated 4 November 2026 for accepted RC changes.

@@ -1,3 +1,7 @@
+## 0.10.0
+
+- Add Solana wallet operations, wallet-scoped authorization and activation backoff.
+
 ## Unreleased
 
  - **FIX**(market-data): `fiatPriceHistory` keeps past days' prices across the
