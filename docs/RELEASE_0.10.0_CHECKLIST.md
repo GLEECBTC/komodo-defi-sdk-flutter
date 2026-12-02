@@ -19,10 +19,12 @@
   for EVM, BTC and TRON. Match source and all seven archive checksums against
   release metadata and mirror bytes. Confirm native and WASM version markers
   and relevant lifecycle tests. [KDF #35](https://github.com/GLEECBTC/kdf-internal/pull/35) · [KDF #49](https://github.com/GLEECBTC/kdf-internal/pull/49)
-- [ ] Verify and freeze the generated catalog containing wallet-only SOL and
-  USDC-SOL, their network and token metadata, seed nodes and icons. Retain the
-  runtime update setting and disabled build-time pin advancement.
-  [Coins #2103](https://github.com/GLEECBTC/coins/pull/2103)
+- [x] Freeze the generated catalog at `b4e3fbfb0d3071a3045ef6bd7d45af6569d5955e`
+  in both SDK manifests. Verified wallet-only SOL and USDC-SOL, Devnet asset
+  nodes and trade metadata, with build-time updates disabled and runtime
+  updates enabled. [SDK #463](https://github.com/GLEECBTC/komodo-defi-sdk-flutter/pull/463)
+- [ ] Rebuild the frozen catalog with the official KDF and verify the installed
+  native and served browser assets, seed nodes and icons before publication.
 - [ ] Update canonical JSON and reference YAML together. Squash the reviewed
   changes into `dev`, carry them into the release branch through a merge PR,
   and rerun the consolidated suites and matched wallet integration tests.

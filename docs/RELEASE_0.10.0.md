@@ -62,9 +62,11 @@ will identify the full workspace once the official KDF input is qualified.
 
 This RC uses the combined Solana and Bitcoin/TRON LI.FI preview KDF
 `fd8249c904ae1c75d66fce1c1e361686f13d723c` on `charl-temp/solana-combined`,
-with bundled coins `cc8249e85e54467bc2684c2712857711eab55fd2`. The SDK JSON
-and YAML allowlists cover all seven platform archives. The official released
-KDF and verified Solana catalog will replace these pins before promotion.
+with bundled coins `b4e3fbfb0d3071a3045ef6bd7d45af6569d5955e`. The catalog
+contains wallet-only SOL and USDC-SOL, plus the testnet assets TESTSOL,
+TESTUSDC-TESTSOL and MARTY for manual Devnet swaps. All seven KDF allowlists
+remain tied to the preview engine until the official engine is available.
+[SDK #463](https://github.com/GLEECBTC/komodo-defi-sdk-flutter/pull/463) · [Coins #2103](https://github.com/GLEECBTC/coins/pull/2103)
 [SDK #457](https://github.com/GLEECBTC/komodo-defi-sdk-flutter/pull/457) · [KDF #49](https://github.com/GLEECBTC/kdf-internal/pull/49)
 
 The initial Wallet 0.11.0 RC uses historical SDK `9eddb263` with the same KDF
