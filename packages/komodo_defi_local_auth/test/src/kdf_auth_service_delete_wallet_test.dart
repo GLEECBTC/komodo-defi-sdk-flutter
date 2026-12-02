@@ -2673,6 +2673,87 @@ void main() {
     );
 
     test(
+      'resuming a seed import verifies the original phrase and wallet type',
+      () async {
+        const phrase =
+            'abandon abandon abandon abandon abandon abandon abandon '
+            'abandon abandon abandon abandon about';
+        final names = <String>[];
+        String? active;
+        late _FakeKdfOperations operations;
+        final service = _createService(
+          walletNamesResponseHandler: () async => {
+            'mmrpc': '2.0',
+            'result': {'wallet_names': names, 'activated_wallet': active},
+          },
+          onOperationsCreated: (value) {
+            operations = value;
+            value.onStart = (params) {
+              active = params['wallet_name'] as String?;
+              if (active != null && params['allow_registrations'] == true) {
+                names.add(active!);
+              }
+            };
+          },
+        );
+        addTearDown(service.dispose);
+
+        Future<KdfUser> restore(
+          String seed, {
+          AuthOptions options = const AuthOptions(
+            derivationMethod: DerivationMethod.hdWallet,
+          ),
+        }) => service.register(
+          walletName: 'new-wallet',
+          password: 'test-password',
+          mnemonic: Mnemonic.plaintext(seed),
+          options: options,
+          provisioningId: provisioningId,
+        );
+
+        final first = await restore(phrase);
+        final startCount = operations.starts.length;
+        await expectLater(
+          restore(
+            phrase,
+            options: const AuthOptions(
+              derivationMethod: DerivationMethod.iguana,
+            ),
+          ),
+          throwsA(
+            isA<AuthException>().having(
+              (error) => error.message,
+              'message',
+              'The wallet type does not match the pending wallet restore.',
+            ),
+          ),
+        );
+        expect(operations.starts, hasLength(startCount));
+        await expectLater(
+          restore('different-phrase'),
+          throwsA(
+            isA<AuthException>().having(
+              (error) => error.message,
+              'message',
+              'The recovery phrase does not match the pending wallet restore.',
+            ),
+          ),
+        );
+        expect(await service.getActiveUser(), isNull);
+        final resumed = await restore(phrase);
+        expect(resumed.walletId, first.walletId);
+        expect(resumed.metadata[walletEntryIdMetadataKey], provisioningId);
+        expect(names, ['new-wallet']);
+        final starts = operations.starts.where((p) => p['wallet_name'] != null);
+        expect(starts.first['passphrase'], phrase);
+        expect(
+          starts.skip(1).map((p) => p['passphrase']),
+          everyElement(isNull),
+        );
+      },
+    );
+
+    test(
       'resumes engine wallet after initial user record write failed',
       () async {
         var failUserSave = true;
