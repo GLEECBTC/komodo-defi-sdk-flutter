@@ -211,18 +211,19 @@ void main() {
         config: _config(),
       );
       await fixture.signIn(walletType: KdfWalletType.iguana);
-      expect(_startTickers(fixture), hasLength(2));
+      expect(_startTickers(fixture), {
+        SolanaWalletFixture.platform,
+        SolanaWalletFixture.token,
+      });
       await fixture.dispose();
       final bundled = await KdfHarness.replayed(
         script: KdfWalletFixture().build(),
       );
       addTearDown(bundled.dispose);
       await bundled.signIn(walletType: KdfWalletType.iguana);
+      // The bundled registry can also include the Solana fixture tickers.
+      // KMD distinguishes it from the two-asset injected catalog above.
       expect(_startTickers(bundled), contains('KMD'));
-      expect(
-        _startTickers(bundled),
-        isNot(contains(SolanaWalletFixture.platform)),
-      );
     });
 
     test('an unsupported engine cannot dispatch Solana activation', () async {
