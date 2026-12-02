@@ -5,8 +5,38 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 ## Unreleased
 
+### Additions
+
+- **Solana and SPL wallet support** — Add catalog-driven activation, SOL and
+  classic SPL balance and transaction history handling, and reviewed send
+  intents with durable tracking for uncertain submissions. Trading and
+  withdrawal capabilities follow the engine and catalog policy.
+  [SDK#448](https://github.com/GLEECBTC/komodo-defi-sdk-flutter/pull/448) ·
+  [SDK#454](https://github.com/GLEECBTC/komodo-defi-sdk-flutter/pull/454)
+- **Wallet provisioning and fresh authorization** — Resume interrupted
+  creation by provisioning identity and verify credentials against the expected
+  wallet and session before sensitive actions. A committed deletion can retry
+  local catalog cleanup without repeating the engine deletion.
+  [SDK#448](https://github.com/GLEECBTC/komodo-defi-sdk-flutter/pull/448) ·
+  [SDK#450](https://github.com/GLEECBTC/komodo-defi-sdk-flutter/pull/450)
+
+### Migration
+
+- Custom `IAuthService` implementations and test doubles must provide
+  `verifyPassword` and `retryWalletDeletionCleanup` and accept the additional
+  named parameters on `register`, `updatePassword` and `deleteWallet`. Callers
+  of the default `KdfAuthService` can pass the expected wallet and session into
+  sensitive operations. The defaults preserve the existing simple call forms.
+  [SDK#445](https://github.com/GLEECBTC/komodo-defi-sdk-flutter/pull/445) ·
+  [SDK#448](https://github.com/GLEECBTC/komodo-defi-sdk-flutter/pull/448)
+
 ### Fixes
 
+- **Start KDF with the SDK asset catalog** — On startup KDF receives the same
+  resolved catalog the SDK uses for activation. This keeps SPL metadata and
+  other catalog updates consistent across initial launch and session restart.
+  The initial Wallet 0.11.0 preview predates this SDK change.
+  [SDK#455](https://github.com/GLEECBTC/komodo-defi-sdk-flutter/pull/455)
 - **Native Electrum servers are no longer paced** ([@CharlVS]) — ElectrumX
   1.18+ pads replies on its TCP/SSL ports and, once a session has received
   about 1 KB, holds small replies until a second has passed since its last
@@ -70,6 +100,15 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
   asset that failed to activate now polls alone instead of also running a
   stale-balance guard on the same 30-second interval. Concurrent callers that
   both missed the pending-activation check now share one attempt.
+
+### Build inputs
+
+- The `dev` SDK uses the combined Solana and Bitcoin/TRON LI.FI preview
+  engine at `fd8249c9`. The SDK release must replace it with the equivalent
+  official engine and verify all seven archive hashes and the bundled coins
+  catalog before an app release pins SDK `main`.
+  [SDK#457](https://github.com/GLEECBTC/komodo-defi-sdk-flutter/pull/457) ·
+  [KDF#49](https://github.com/GLEECBTC/kdf-internal/pull/49)
 
 ## 2026-10-28 — SDK 0.9.0 release preparation
 
