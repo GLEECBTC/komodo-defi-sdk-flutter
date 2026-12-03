@@ -361,7 +361,7 @@ List<String> windowsKdfLibraryPaths(String executablePath) => [
   path.windows.join(path.windows.dirname(executablePath), 'kdflib.dll'),
 ];
 
-/// CocoaPods embeds the verified library in the application's Frameworks
+/// SwiftPM and CocoaPods embed the verified library in the app's Frameworks
 /// directory. Process symbols support builds that explicitly link KDF in;
 /// Mach-O executables from the old subprocess backend are not dylibs.
 @visibleForTesting
