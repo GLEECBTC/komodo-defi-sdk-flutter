@@ -677,11 +677,23 @@ class KdfAuthService implements IAuthService {
             'initial_metadata': initialMetadata,
           });
         }
+        final suppliedMnemonic = mnemonic?.plaintextMnemonic;
+        // A retry signs into the reserved wallet before checking its phrase.
+        if (exists &&
+            matchesCompleted &&
+            suppliedMnemonic != null &&
+            stored?.walletId.authOptions.derivationMethod !=
+                options.derivationMethod) {
+          throw AuthException(
+            'The wallet type does not match the pending wallet restore.',
+            type: AuthExceptionType.generalAuthError,
+          );
+        }
         final config = await _generateStartupConfig(
           walletName: walletName,
           walletPassword: password,
           allowRegistrations: !exists,
-          plaintextMnemonic: mnemonic?.plaintextMnemonic,
+          plaintextMnemonic: exists ? null : suppliedMnemonic,
           hdEnabled: options.derivationMethod == DerivationMethod.hdWallet,
           allowWeakPassword: options.allowWeakPassword,
         );
@@ -696,6 +708,7 @@ class KdfAuthService implements IAuthService {
             isImported,
             metadata,
             entryId: provisioningId,
+            expectedMnemonic: exists ? suppliedMnemonic : null,
           );
           if (!isImported && !exists) {
             // A wallet created here has no on-chain history by construction:
