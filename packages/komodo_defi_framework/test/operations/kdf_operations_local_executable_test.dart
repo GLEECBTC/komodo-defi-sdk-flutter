@@ -171,7 +171,11 @@ void main() {
       final kdf = script(r"""
 trap '' TERM
 touch "$(dirname "$0")/ignore-term-ready"
-while :; do sleep 0.05; done
+remaining=120
+while [ "$remaining" -gt 0 ]; do
+  sleep 0.1
+  remaining=$((remaining - 1))
+done
 """);
       final instance = operations(
         () async => kdf,
