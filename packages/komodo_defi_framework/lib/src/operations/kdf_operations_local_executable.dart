@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' show kReleaseMode;
+import 'package:http/io_client.dart';
 import 'package:komodo_defi_framework/src/config/kdf_config.dart';
 import 'package:komodo_defi_framework/src/exceptions/kdf_exception.dart';
 import 'package:komodo_defi_framework/src/native/kdf_executable_finder.dart';
@@ -84,6 +85,11 @@ class KdfOperationsLocalExecutable implements IKdfOperations {
         logCallback: logCallback,
         rpcUrl: config.rpcUrl,
         userpass: config.rpcPassword,
+        // The process ownership check applies to a direct loopback connection.
+        // Never send the local RPC password through an environment proxy.
+        clientFactory: () =>
+            IOClient(HttpClient()..findProxy = (_) => 'DIRECT'),
+        followRedirects: false,
       ),
       startupTimeout: startupTimeout,
       executableName: executableName,
@@ -229,7 +235,13 @@ class KdfOperationsLocalExecutable implements IKdfOperations {
       run.finished = newProcess.exitCode.then((code) async {
         run.exitCode = code;
         handoff?.closeStartup();
-        if (identical(_run, run)) _run = null;
+        if (identical(_run, run)) {
+          // A replacement may start once this run is removed. Cancel the
+          // old requests first, except for an intentional stop whose RPC
+          // reply is still handled under the lifecycle lock.
+          if (!run.stopRequested) _kdfRemote.resetHttpClient();
+          _run = null;
+        }
         _logCallback('KDF process exited with code: $code');
         await Future.wait([stdout.cancel(), stderr.cancel()]);
         await _removeCoinsDirectory(directory);
@@ -251,8 +263,10 @@ class KdfOperationsLocalExecutable implements IKdfOperations {
   }
 
   Future<void> _removeCoinsDirectory(Directory? directory) async {
+    if (directory == null) return;
     try {
-      await directory?.delete(recursive: true);
+      await directory.delete(recursive: true);
+      _logCallback('Temporary directory deleted successfully.');
     } on FileSystemException {
       _logCallback('KDF temporary directory cleanup failed');
     }
@@ -383,6 +397,7 @@ class KdfOperationsLocalExecutable implements IKdfOperations {
   Future<StopStatus> _stop() async {
     final run = _run;
     if (run == null) return StopStatus.notRunning;
+    run.stopRequested = true;
     var status = StopStatus.errorStopping;
     if (_ownsRpcListener(run)) {
       status = await _kdfRemote.kdfStop();
@@ -464,6 +479,7 @@ class _KdfExecutableRun {
   final Process process;
   final WindowsKdfHandoff? handoff;
   int? exitCode;
+  bool stopRequested = false;
   late final Future<int> finished;
 }
 
