@@ -5,6 +5,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:komodo_defi_framework/src/config/kdf_config.dart';
 import 'package:komodo_defi_framework/src/streaming/event_streaming_platform_io.dart';
 
+class _AmbientProxy extends HttpOverrides {
+  int lookups = 0;
+
+  @override
+  HttpClient createHttpClient(SecurityContext? context) {
+    return super.createHttpClient(context)
+      ..findProxy = (_) {
+        lookups++;
+        return 'DIRECT';
+      };
+  }
+}
+
 void main() {
   group('native event-stream transport', () {
     test('disconnect during preflight prevents GET and a clean connection '
@@ -89,6 +102,81 @@ void main() {
       await serverSubscription.cancel();
       await server.close(force: true);
     });
+
+    test('local preflight and stream bypass the ambient proxy', () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      final requests = <String>[];
+      server.listen((request) async {
+        await request.drain<void>();
+        requests.add('${request.method} ${request.uri.path}');
+        if (request.method == 'GET') {
+          request.response
+            ..headers.contentType = ContentType('text', 'event-stream')
+            ..write(':ok\n\n');
+        }
+        await request.response.close();
+      });
+
+      final proxy = _AmbientProxy();
+      final ready = Completer<void>();
+      final unsubscribe = HttpOverrides.runWithHttpOverrides(
+        () => connectEventStream(
+          hostConfig: LocalConfig(
+            https: false,
+            port: server.port,
+            rpcPassword: 'local-event-stream-test',
+          ),
+          onMessage: (_) {},
+          onFirstByte: ready.complete,
+          onDisconnected: ({required registrationsMayPersist}) {},
+        ),
+        proxy,
+      );
+      addTearDown(unsubscribe);
+
+      await ready.future.timeout(const Duration(seconds: 2));
+      expect(requests, ['POST /', 'GET /event-stream']);
+      expect(proxy.lookups, 0);
+    });
+
+    for (final redirectPath in ['/', '/event-stream']) {
+      test('local request refuses a redirect at $redirectPath', () async {
+        final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(() => server.close(force: true));
+        final paths = <String>[];
+        server.listen((request) async {
+          await request.drain<void>();
+          paths.add(request.uri.path);
+          if (request.uri.path == redirectPath) {
+            request.response
+              ..statusCode = HttpStatus.seeOther
+              ..headers.set(HttpHeaders.locationHeader, '/redirected');
+          }
+          await request.response.close();
+        });
+
+        final disconnected = Completer<void>();
+        var ready = false;
+        final unsubscribe = connectEventStream(
+          hostConfig: LocalConfig(
+            https: false,
+            port: server.port,
+            rpcPassword: 'local-event-stream-test',
+          ),
+          onMessage: (_) {},
+          onFirstByte: () => ready = true,
+          onDisconnected: ({required registrationsMayPersist}) {
+            disconnected.complete();
+          },
+        );
+        addTearDown(unsubscribe);
+
+        await disconnected.future.timeout(const Duration(seconds: 2));
+        expect(ready, isFalse);
+        expect(paths, redirectPath == '/' ? ['/'] : ['/', '/event-stream']);
+      });
+    }
 
     test('remote SSE close reports one unexpected native disconnect', () async {
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
