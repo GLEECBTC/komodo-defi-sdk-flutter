@@ -9,6 +9,19 @@ import 'package:komodo_defi_framework/komodo_defi_framework.dart';
 import 'package:komodo_defi_framework/src/exceptions/kdf_exception.dart';
 import 'package:komodo_defi_types/komodo_defi_type_utils.dart';
 
+class _ProxyDefaults extends HttpOverrides {
+  bool proxySelectorUsed = false;
+
+  @override
+  HttpClient createHttpClient(SecurityContext? context) {
+    return super.createHttpClient(context)
+      ..findProxy = (_) {
+        proxySelectorUsed = true;
+        return 'DIRECT';
+      };
+  }
+}
+
 void main() {
   late Directory sandbox;
   late LocalConfig config;
@@ -40,6 +53,56 @@ void main() {
     addTearDown(kdf.dispose);
     return kdf;
   }
+
+  test('local RPC ignores an inherited proxy selector', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    config = LocalConfig(
+      https: false,
+      rpcPassword: 'local-probe',
+      port: server.port,
+    );
+    server.listen((request) async {
+      await request.drain<void>();
+      request.response.write('{"result":"direct-rpc"}');
+      await request.response.close();
+    });
+
+    final proxyDefaults = _ProxyDefaults();
+    final version = await HttpOverrides.runWithHttpOverrides(
+      () => operations(() async => null).version(),
+      proxyDefaults,
+    );
+
+    expect(version, 'direct-rpc');
+    expect(proxyDefaults.proxySelectorUsed, isFalse);
+  });
+
+  test('local RPC stays at the original loopback endpoint', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    config = LocalConfig(
+      https: false,
+      rpcPassword: 'local-probe',
+      port: server.port,
+    );
+    final paths = <String>[];
+    server.listen((request) async {
+      await request.drain<void>();
+      paths.add(request.uri.path);
+      if (request.uri.path == '/') {
+        request.response
+          ..statusCode = HttpStatus.seeOther
+          ..headers.set(HttpHeaders.locationHeader, '/redirected');
+      } else {
+        request.response.write('{"result":"redirected"}');
+      }
+      await request.response.close();
+    });
+
+    expect(await operations(() async => null).version(), isNull);
+    expect(paths, ['/']);
+  });
 
   File script(String body) =>
       File('${sandbox.path}/kdf')..writeAsStringSync('#!/bin/sh\n$body\n');
