@@ -1,6 +1,6 @@
 {
   "api": {
-    "api_commit_hash": "fd8249c904ae1c75d66fce1c1e361686f13d723c",
+    "api_commit_hash": "362c5d1b6a2f486cfe03b77d0ec842f85e66372b",
     "branch": "charl-temp/solana-combined",
     "fetch_at_build_enabled": true,
     "concurrent_downloads_enabled": true,
@@ -23,49 +23,49 @@
       "web": {
         "matching_pattern": "^(?:kdf_[a-f0-9]{7,40}-wasm|mm2_[a-f0-9]{7,40}-wasm|mm2-[a-f0-9]{7,40}-wasm)\\.zip$",
         "valid_zip_sha256_checksums": [
-          "c0b40c4e771f4a21dbd7bbbf369e4cd64fa0c9694de5ac36151997055677a914"
+          "0fd1e98c3424e0057effd2a0ec49fb83f5254a7aa214cb1d6e14d16e9bfb3e8a"
         ],
         "path": "web/kdf/bin"
       },
       "ios": {
         "matching_pattern": "^(?:kdf_[a-f0-9]{7,40}-ios-aarch64|mm2_[a-f0-9]{7,40}-ios-aarch64|mm2-[a-f0-9]{7,40}-ios-aarch64-CI)\\.zip$",
         "valid_zip_sha256_checksums": [
-          "235cc066ac0a88271ece56c5e8ba286d502ba2521fbc56e7818404183f540ea5"
+          "5ee9a85daeeb1f5b8c8db7e408a8705b1d892db041b1d56614d8af529031eb34"
         ],
         "path": "ios"
       },
       "macos": {
         "matching_pattern": "^kdf-macos-universal2-[a-f0-9]{40}-native-v1\\.zip$",
         "valid_zip_sha256_checksums": [
-          "f44104961a18b2b45feb5fb83d2e09cb3b2bd8c38592582448914887cccab62a"
+          "faab675a9a71eabaa1190e5bfa46fe75da4740d73aac65dbac26c71734cf6e39"
         ],
         "path": "macos/bin"
       },
       "android-armv7": {
         "matching_pattern": "^(?:kdf_[a-f0-9]{7,40}-android-armv7|mm2_[a-f0-9]{7,40}-android-armv7|mm2-[a-f0-9]{7,40}-android-armv7-CI)\\.zip$",
         "valid_zip_sha256_checksums": [
-          "c3c23ff1d083f1714464a705f0f35e3c472e86806dd312fcb20f0dba0ad74db9"
+          "6be48099b704f6533f07d50097a632bf5876177c75c04281f1f42649c3fe8533"
         ],
         "path": "android/app/src/main/cpp/libs/armeabi-v7a"
       },
       "android-aarch64": {
         "matching_pattern": "^(?:kdf_[a-f0-9]{7,40}-android-aarch64|mm2_[a-f0-9]{7,40}-android-aarch64|mm2-[a-f0-9]{7,40}-android-aarch64-CI)\\.zip$",
         "valid_zip_sha256_checksums": [
-          "d421e740fade65aab332963bece4fec6a964cb32f780e745fe28f7c005dbb2ef"
+          "d9d758ef056c909462e4fb3f93f244ac5905429aeae1ddd86cad5510da448d80"
         ],
         "path": "android/app/src/main/cpp/libs/arm64-v8a"
       },
       "linux": {
         "matching_pattern": "^kdf_[a-f0-9]{40}-linux-x86-64-native-v1\\.zip$",
         "valid_zip_sha256_checksums": [
-          "5151e94d7778890a1c6e78f0bfc364c13d507dd55187d5452aacd840bcdb35b7"
+          "baa7584e133b80dfbbce3dcc5dbcf4d3e47c7ada09b7def78e7cd5492cab977a"
         ],
         "path": "linux/bin"
       },
       "windows": {
         "matching_pattern": "^(?:kdf_[a-f0-9]{7,40}-win-x86-64|mm2_[a-f0-9]{7,40}-win-x86-64|mm2-[a-f0-9]{7,40}-Win64)\\.zip$",
         "valid_zip_sha256_checksums": [
-          "025a370624982f2af7b078ba9b6a8ed117ca827002a050c619415fcce6fcfd3e"
+          "6103f8652241ec8515062fbf3310c73823136f6eb2efb359f5000c66fad399bf"
         ],
         "path": "windows/bin"
       }
