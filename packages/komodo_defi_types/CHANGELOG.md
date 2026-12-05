@@ -1,3 +1,7 @@
+## 0.8.0
+
+- Add typed Solana and SPL protocol data and wallet-scoped send intent and history models.
+
 ## 0.7.0 (2026-10-28)
 
  - **CHORE**(deps): align SDK 0.9.0 workspace dependency constraints.

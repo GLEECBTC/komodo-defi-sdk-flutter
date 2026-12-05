@@ -3,9 +3,9 @@
 # Reference mirror of build_config.json. The JSON file remains canonical.
 
 api:
-  api_commit_hash: "f9632e0ec771668a6f21b37aede01a30110141cb"
+  api_commit_hash: "fd8249c904ae1c75d66fce1c1e361686f13d723c"
 
-  branch: "main"
+  branch: "charl-temp/solana-combined"
 
   fetch_at_build_enabled: true
   concurrent_downloads_enabled: true
@@ -21,6 +21,7 @@ api:
     - "windows"
 
   source_urls:
+    - "https://kdf-dev-builds.nitride.app"
     - "https://devbuilds.gleec.com"
     - "https://nebula.decker.im"
 
@@ -28,52 +29,49 @@ api:
     web:
       matching_pattern: "^(?:kdf_[a-f0-9]{7,40}-wasm|mm2_[a-f0-9]{7,40}-wasm|mm2-[a-f0-9]{7,40}-wasm)\\.zip$"
       valid_zip_sha256_checksums:
-        - "a661362498a434ef29b4578bbab80edfc65086045cf19a3b8abb882f3d5e61f1"
+        - "c0b40c4e771f4a21dbd7bbbf369e4cd64fa0c9694de5ac36151997055677a914"
       path: "web/kdf/bin"
 
     ios:
       matching_pattern: "^(?:kdf_[a-f0-9]{7,40}-ios-aarch64|mm2_[a-f0-9]{7,40}-ios-aarch64|mm2-[a-f0-9]{7,40}-ios-aarch64-CI)\\.zip$"
       valid_zip_sha256_checksums:
-        - "d59f17e446854d5de6fc57ac2831e89dc4c7ee7f1f9266a2abce1cfe9e21ec93"
+        - "235cc066ac0a88271ece56c5e8ba286d502ba2521fbc56e7818404183f540ea5"
       path: "ios"
 
     macos:
-      matching_pattern: "^(?:kdf-macos-universal2-[a-f0-9]{7,40}|kdf_[a-f0-9]{7,40}-mac-universal)\\.zip$"
-      matching_preference:
-        - "kdf-macos-universal2-"
-        - "mac-universal"
+      matching_pattern: "^kdf-macos-universal2-[a-f0-9]{40}-native-v1\\.zip$"
       valid_zip_sha256_checksums:
-        - "6dfc9149ac7b1017e518163788fe8c8a6d45c1270aae66cc74b83f8e20d34835"
+        - "f44104961a18b2b45feb5fb83d2e09cb3b2bd8c38592582448914887cccab62a"
       path: "macos/bin"
 
     android-armv7:
       matching_pattern: "^(?:kdf_[a-f0-9]{7,40}-android-armv7|mm2_[a-f0-9]{7,40}-android-armv7|mm2-[a-f0-9]{7,40}-android-armv7-CI)\\.zip$"
       valid_zip_sha256_checksums:
-        - "4ed0faff8d258f1db77c5babeca24b0a861878ec3babc48fdff8558db0fe0e46"
+        - "c3c23ff1d083f1714464a705f0f35e3c472e86806dd312fcb20f0dba0ad74db9"
       path: "android/app/src/main/cpp/libs/armeabi-v7a"
 
     android-aarch64:
       matching_pattern: "^(?:kdf_[a-f0-9]{7,40}-android-aarch64|mm2_[a-f0-9]{7,40}-android-aarch64|mm2-[a-f0-9]{7,40}-android-aarch64-CI)\\.zip$"
       valid_zip_sha256_checksums:
-        - "661c98a26e846c9be5d3b387e0c82a7d5d043b61188deda643ec6a58db317d89"
+        - "d421e740fade65aab332963bece4fec6a964cb32f780e745fe28f7c005dbb2ef"
       path: "android/app/src/main/cpp/libs/arm64-v8a"
 
     linux:
-      matching_pattern: "^(?:kdf_[a-f0-9]{7,40}-linux-x86-64|mm2_[a-f0-9]{7,40}-linux-x86-64|mm2-[a-f0-9]{7,40}-Linux-Release)\\.zip$"
+      matching_pattern: "^kdf_[a-f0-9]{40}-linux-x86-64-native-v1\\.zip$"
       valid_zip_sha256_checksums:
-        - "dac943647d2f307204a6a01a6a5c34e33c00e8695b88e1ceaf2a7893eba50ff2"
+        - "5151e94d7778890a1c6e78f0bfc364c13d507dd55187d5452aacd840bcdb35b7"
       path: "linux/bin"
 
     windows:
       matching_pattern: "^(?:kdf_[a-f0-9]{7,40}-win-x86-64|mm2_[a-f0-9]{7,40}-win-x86-64|mm2-[a-f0-9]{7,40}-Win64)\\.zip$"
       valid_zip_sha256_checksums:
-        - "61b9b981744f6d252cb36dbdc125b9d98ee4896bede6053f19426c93a56004e6"
+        - "025a370624982f2af7b078ba9b6a8ed117ca827002a050c619415fcce6fcfd3e"
       path: "windows/bin"
 
 coins:
   fetch_at_build_enabled: true
   update_commit_on_build: false
-  bundled_coins_repo_commit: "cc8249e85e54467bc2684c2712857711eab55fd2"
+  bundled_coins_repo_commit: "b4e3fbfb0d3071a3045ef6bd7d45af6569d5955e"
   coins_repo_api_url: "https://api.github.com/repos/GLEECBTC/coins"
   coins_repo_content_url: "https://raw.githubusercontent.com/GLEECBTC/coins"
   coins_repo_branch: "master"

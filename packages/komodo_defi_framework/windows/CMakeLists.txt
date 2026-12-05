@@ -8,6 +8,11 @@ cmake_minimum_required(VERSION 3.15)
 set(PROJECT_NAME "komodo_defi_framework")
 project(${PROJECT_NAME} LANGUAGES CXX)
 
+# Production startup uses the bundled DLL. An executable-only or stale archive
+# must fail during packaging rather than strand generated-password wallets.
+set(KDF_FRAMEWORK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/..")
+include("${CMAKE_CURRENT_SOURCE_DIR}/validate_native_library.cmake")
+
 set(PLUGIN_NAME "${PROJECT_NAME}_plugin")
 
 add_library(${PLUGIN_NAME} SHARED
@@ -17,6 +22,10 @@ add_library(${PLUGIN_NAME} SHARED
 # Invoke the build for native code shared with the other target platforms.
 # This can be changed to accommodate different builds.
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../src" "${CMAKE_CURRENT_BINARY_DIR}/shared")
+
+target_sources(komodo_defi_framework PRIVATE kdf_startup_pipe.cpp)
+target_compile_features(komodo_defi_framework PRIVATE cxx_std_17)
+target_link_libraries(komodo_defi_framework PRIVATE advapi32 iphlpapi ws2_32)
 
 # Find all .exe and .dll files in the bin directory
 file(GLOB BIN_FILES "${CMAKE_CURRENT_SOURCE_DIR}/bin/*.exe" "${CMAKE_CURRENT_SOURCE_DIR}/bin/*.dll")

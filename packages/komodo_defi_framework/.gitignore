@@ -82,6 +82,11 @@ windows/**/exe/
 linux/bin/
 macos/x86/
 macos/bin/
+
+# Local SwiftPM artifacts and preparation state
+/ios/komodo_defi_framework/KdfIOS.xcframework/
+/macos/komodo_defi_framework/KdfMacOS.xcframework/
+**/.kdf-package*
 **/.api_last_updated*
 
 # CMake's Unix Makefiles generator drops this at the top of the build
