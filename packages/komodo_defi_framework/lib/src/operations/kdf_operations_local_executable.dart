@@ -5,9 +5,12 @@ import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:komodo_defi_framework/src/config/kdf_config.dart';
 import 'package:komodo_defi_framework/src/exceptions/kdf_exception.dart';
 import 'package:komodo_defi_framework/src/native/kdf_executable_finder.dart';
+import 'package:komodo_defi_framework/src/native/windows_kdf_handoff_stub.dart'
+    if (dart.library.ffi) 'package:komodo_defi_framework/src/native/windows_kdf_handoff.dart';
 import 'package:komodo_defi_framework/src/operations/kdf_operations_interface.dart';
 import 'package:komodo_defi_framework/src/operations/kdf_operations_remote.dart';
 import 'package:komodo_defi_types/komodo_defi_type_utils.dart';
+import 'package:mutex/mutex.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
@@ -16,15 +19,18 @@ class KdfOperationsLocalExecutable implements IKdfOperations {
     this._logCallback,
     this._kdfRemote, {
     required Future<Directory> Function() temporaryDirectory,
+    required this.rpcPort,
     Duration startupTimeout = const Duration(seconds: 30),
     KdfExecutableFinder? executableFinder,
     this.executableName = 'kdf',
     JsonMap Function(JsonMap params)? startParamsTransform,
     bool allowUnsafeTestCredentials = false,
+    bool useWindowsStartupPipe = false,
   }) : _startupTimeout = startupTimeout,
        _temporaryDirectory = temporaryDirectory,
        _startParamsTransform = startParamsTransform,
        _allowUnsafeTestCredentials = allowUnsafeTestCredentials,
+       _useWindowsStartupPipe = useWindowsStartupPipe,
        _executableFinder =
            executableFinder ?? KdfExecutableFinder(logCallback: _logCallback);
 
@@ -58,7 +64,15 @@ class KdfOperationsLocalExecutable implements IKdfOperations {
     Future<Directory> Function()? temporaryDirectory,
     JsonMap Function(JsonMap params)? startParamsTransform,
     bool allowUnsafeTestCredentials = false,
+    bool useWindowsStartupPipe = false,
   }) {
+    if (useWindowsStartupPipe &&
+        (!Platform.isWindows ||
+            allowUnsafeTestCredentials ||
+            startParamsTransform != null ||
+            executableFinder != null)) {
+      throw ArgumentError('The Windows startup pipe requires the bundled KDF');
+    }
     if (allowUnsafeTestCredentials && kReleaseMode) {
       throw ArgumentError(
         'Unsafe test credentials are unavailable in release builds',
@@ -77,6 +91,8 @@ class KdfOperationsLocalExecutable implements IKdfOperations {
       temporaryDirectory: temporaryDirectory ?? getTemporaryDirectory,
       startParamsTransform: startParamsTransform,
       allowUnsafeTestCredentials: allowUnsafeTestCredentials,
+      useWindowsStartupPipe: useWindowsStartupPipe,
+      rpcPort: config.port,
     );
   }
 
@@ -91,42 +107,45 @@ class KdfOperationsLocalExecutable implements IKdfOperations {
   // This is never enabled by the production native backend factory.
   final bool _allowUnsafeTestCredentials;
 
-  /// The spawned process, or null when KDF is not running.
-  ///
-  /// Exposed so a caller that needs to guarantee the process dies - a test
-  /// harness registering signal handlers, for instance - can kill it by pid
-  /// rather than duplicating the whole class to get at it.
-  int? get processId => _process?.pid;
+  final bool _useWindowsStartupPipe;
+  final int rpcPort;
+  final _lifecycle = Mutex();
+  _KdfExecutableRun? _run;
+  bool _disposed = false;
 
-  // Use nullable fields instead of late, for the process and listeners,
-  // because it is not guaranteed that they will be initialized before
-  // they are used. E.g. if the process fails to start, or during the
-  // cleanup process.
-  Process? _process;
-  StreamSubscription<List<int>>? stdoutSub;
-  StreamSubscription<List<int>>? stderrSub;
+  /// The spawned process, or null when KDF is not running.
+  int? get processId => _run?.process.pid;
 
   @override
   String get operationsName => 'Local Executable';
 
+  Future<File?> _findExecutable() async {
+    if (!_useWindowsStartupPipe) {
+      return _executableFinder.findExecutable(executableName: executableName);
+    }
+    final executable = File(
+      p.join(p.dirname(Platform.resolvedExecutable), 'kdf.exe'),
+    );
+    final type = await FileSystemEntity.type(
+      executable.path,
+      followLinks: false,
+    );
+    return type == FileSystemEntityType.file ? executable : null;
+  }
+
   @override
   Future<bool> isAvailable(IKdfHostConfig hostConfig) async {
     try {
-      return await _executableFinder.findExecutable(
-            executableName: executableName,
-          ) !=
-          null;
-    } catch (e) {
+      return await _findExecutable() != null;
+    } catch (_) {
       _logCallback('KDF availability check failed');
       return false;
     }
   }
 
-  Future<Process> _startKdf(JsonMap params) async {
-    _rejectProductionCredentials(params);
-    final executablePath = (await _executableFinder.findExecutable(
-      executableName: executableName,
-    ))?.absolute.path;
+  Future<_KdfExecutableRun> _startKdf(JsonMap params) async {
+    if (!_useWindowsStartupPipe) _rejectProductionCredentials(params);
+    final executablePath = (await _findExecutable())?.absolute.path;
     if (executablePath == null) {
       throw KdfException(
         'KDF executable not found in any of the expected locations. '
@@ -148,19 +167,15 @@ class KdfOperationsLocalExecutable implements IKdfOperations {
     }
 
     Directory? coinsTempDir;
+    WindowsKdfHandoff? handoff;
+    Process? newProcess;
     try {
       final coinsList = params.value<List<JsonMap>>('coins');
-      var sensitiveArgs = JsonMap.of(params)..remove('coins');
+      var startup = JsonMap.of(params)..remove('coins');
       final transform = _startParamsTransform;
-      if (transform != null) sensitiveArgs = transform(sensitiveArgs);
-      _rejectProductionCredentials(sensitiveArgs);
+      if (transform != null) startup = transform(startup);
+      if (!_useWindowsStartupPipe) _rejectProductionCredentials(startup);
 
-      // Store the coins list in a temp file to avoid command line argument and
-      // environment variable value size limits (varies from 4-128 KB).
-      // Pass the config directly to the executable as an argument.
-      // path_provider only returns the temporary directory path; on sandboxed
-      // macOS it is `Library/Caches/<bundle id>` inside the container, which
-      // does not exist on a fresh install, and `createTemp` fails without it.
       final tempDir = await (await _temporaryDirectory()).create(
         recursive: true,
       );
@@ -171,29 +186,75 @@ class KdfOperationsLocalExecutable implements IKdfOperations {
         flush: true,
       );
 
-      final environment = Map<String, String>.of(Platform.environment)
-        ..['MM_COINS_PATH'] = coinsConfigFile.path;
-
-      final newProcess = await Process.start(executablePath, [
-        sensitiveArgs.toJsonString(),
-      ], environment: environment);
-
-      _logCallback('KDF executable launched');
-      _attachProcessListeners(newProcess, coinsTempDir);
-
-      return newProcess;
-    } catch (e, stackTrace) {
-      // Clean up the temporary directory if an error occurs. Exceptions can
-      // be thrown before process listeners are attached, so ensure that the
-      // dangling resources are cleaned up.
-      await coinsTempDir?.delete(recursive: true).catchError((Object error) {
-        _logCallback('KDF temporary directory cleanup failed');
-        return Directory('');
-      });
-      if (e is KdfException) {
-        rethrow;
+      final environment = <String, String>{
+        'MM_COINS_PATH': coinsConfigFile.path,
+      };
+      if (_useWindowsStartupPipe) {
+        handoff = WindowsKdfHandoff(executablePath, startup.toJsonString());
+        environment['MM_CONF_PATH'] = handoff.path;
+        // The pipe name is the only config reference visible to the child.
+        // Inherit only Windows platform paths, including the disposable profile.
+        for (final entry in Platform.environment.entries) {
+          if (const {
+            'SYSTEMROOT',
+            'WINDIR',
+            'USERPROFILE',
+            'APPDATA',
+            'LOCALAPPDATA',
+            'TEMP',
+            'TMP',
+          }.contains(entry.key.toUpperCase())) {
+            environment[entry.key] = entry.value;
+          }
+        }
       }
-      throw _LaunchFailure(e, stackTrace);
+      newProcess = await Process.start(
+        executablePath,
+        handoff == null ? [startup.toJsonString()] : const [],
+        environment: environment,
+        includeParentEnvironment: handoff == null,
+      );
+      handoff?.trackChild(newProcess);
+      if (_disposed) throw StateError('KDF operations disposed');
+
+      final run = _KdfExecutableRun(newProcess, handoff);
+      _run = run;
+      final stdout = newProcess.stdout.listen((_) {
+        _logCallback('KDF process stdout event received');
+      });
+      final stderr = newProcess.stderr.listen((_) {
+        _logCallback('KDF process stderr event received');
+      });
+      final directory = coinsTempDir;
+      run.finished = newProcess.exitCode.then((code) async {
+        run.exitCode = code;
+        handoff?.closeStartup();
+        if (identical(_run, run)) _run = null;
+        _logCallback('KDF process exited with code: $code');
+        await Future.wait([stdout.cancel(), stderr.cancel()]);
+        await _removeCoinsDirectory(directory);
+        return code;
+      });
+      run.finished.ignore();
+      _logCallback('KDF executable launched');
+      return run;
+    } catch (error, stackTrace) {
+      handoff?.closeStartup();
+      if (newProcess != null) {
+        newProcess.kill();
+        await newProcess.exitCode;
+      }
+      await _removeCoinsDirectory(coinsTempDir);
+      if (error is KdfException) rethrow;
+      throw _LaunchFailure(error, stackTrace);
+    }
+  }
+
+  Future<void> _removeCoinsDirectory(Directory? directory) async {
+    try {
+      await directory?.delete(recursive: true);
+    } on FileSystemException {
+      _logCallback('KDF temporary directory cleanup failed');
     }
   }
 
@@ -255,149 +316,124 @@ class KdfOperationsLocalExecutable implements IKdfOperations {
     }
   }
 
-  void _attachProcessListeners(Process newProcess, Directory tempDir) {
-    stdoutSub = newProcess.stdout.listen((event) {
-      _logCallback('KDF process stdout event received');
-    });
-
-    stderrSub = newProcess.stderr.listen((event) {
-      _logCallback('KDF process stderr event received');
-    });
-
-    newProcess.exitCode
-        .then((exitCode) async => _cleanUpOnProcessExit(exitCode, tempDir))
-        .ignore();
-  }
-
-  Future<void> _cleanUpOnProcessExit(int exitCode, Directory tempDir) async {
-    try {
-      _logCallback('KDF process exited with code: $exitCode');
-      await stdoutSub?.cancel();
-      await stderrSub?.cancel();
-
-      await tempDir.delete(recursive: true);
-      _logCallback('Temporary directory deleted successfully.');
-    } catch (error) {
-      _logCallback('KDF temporary directory cleanup failed');
-    } finally {
-      _process = null;
-    }
-  }
-
   @override
-  Future<KdfStartupResult> kdfMain(JsonMap params, {int? logLevel}) async {
-    if (_process != null && _process!.pid != 0) {
-      return KdfStartupResult.alreadyRunning;
-    }
+  Future<KdfStartupResult> kdfMain(JsonMap params, {int? logLevel}) =>
+      _lifecycle.protect(() async {
+        if (_disposed) return KdfStartupResult.spawnError;
+        if (_run != null) return KdfStartupResult.alreadyRunning;
 
-    final coinsCount = params.valueOrNull<List<dynamic>>('coins')?.length;
-    _logCallback('KDF startup coin_count=${coinsCount ?? 0}');
-
-    try {
-      _process = await _startKdf(params);
-    } catch (e) {
-      if (e is ArgumentError) {
-        _logCallback('KDF process startup failed');
-        return KdfStartupResult.invalidParams;
-      }
-      // Nothing was spawned, so KDF cannot have rejected a wallet password.
-      _logCallback('KDF process launch failed ${_describeLaunchFailure(e)}');
-      return KdfStartupResult.spawnError;
-    }
-
-    try {
-      final timer = Stopwatch()..start();
-
-      int? exitCode;
-      unawaited(_process?.exitCode.then((code) => exitCode = code));
-
-      while (timer.elapsed < _startupTimeout) {
-        if (await isRunning()) {
-          break;
+        final coinsCount = params.valueOrNull<List<dynamic>>('coins')?.length;
+        _logCallback('KDF startup coin_count=${coinsCount ?? 0}');
+        final _KdfExecutableRun run;
+        try {
+          run = await _startKdf(params);
+        } catch (error) {
+          if (error is ArgumentError) {
+            _logCallback('KDF process startup failed');
+            return KdfStartupResult.invalidParams;
+          }
+          _logCallback(
+            'KDF process launch failed ${_describeLaunchFailure(error)}',
+          );
+          return KdfStartupResult.spawnError;
         }
 
-        if (exitCode != null) {
-          return KdfStartupResult.tryFromDefaultInt(exitCode!);
+        final timer = Stopwatch()..start();
+        var ready = false;
+        try {
+          while (!_disposed && timer.elapsed < _startupTimeout) {
+            if (run.exitCode case final code?) {
+              return code == 0
+                  ? KdfStartupResult.spawnError
+                  : KdfStartupResult.tryFromDefaultInt(code);
+            }
+            run.handoff?.serve();
+            final remaining = _startupTimeout - timer.elapsed;
+            ready = await isRunning().timeout(
+              remaining,
+              onTimeout: () => false,
+            );
+            if (ready && !_disposed) return KdfStartupResult.ok;
+            await Future<void>.delayed(const Duration(milliseconds: 100));
+          }
+          return KdfStartupResult.spawnError;
+        } catch (_) {
+          _logCallback('KDF process startup failed');
+          return KdfStartupResult.initError;
+        } finally {
+          run.handoff?.closeStartup();
+          if (!ready || _disposed) {
+            _kdfRemote.resetHttpClient();
+            await _terminate(run);
+          }
         }
+      });
 
-        await Future<void>.delayed(const Duration(milliseconds: 500));
-      }
-
-      if (await isRunning()) {
-        return KdfStartupResult.ok;
-      }
-
-      return KdfStartupResult.spawnError;
-    } catch (e) {
-      _logCallback('KDF process startup failed');
-      if (e is ArgumentError) {
-        return KdfStartupResult.invalidParams;
-      }
-      return KdfStartupResult.initError;
-    }
-  }
+  bool _ownsRpcListener(_KdfExecutableRun run) =>
+      run.handoff?.ownsRpcListener(rpcPort) ?? true;
 
   @override
   Future<MainStatus> kdfMainStatus() async {
-    if (_process != null && _process!.pid > 0 && await _kdfRemote.isRunning()) {
-      return MainStatus.rpcIsUp;
-    }
-    return MainStatus.notRunning;
+    return await isRunning() ? MainStatus.rpcIsUp : MainStatus.notRunning;
   }
 
   @override
-  Future<StopStatus> kdfStop() async {
-    var stopStatus = StopStatus.ok;
-    try {
-      stopStatus = await _kdfRemote.kdfStop().catchError(
-        (_) => StopStatus.errorStopping,
-      );
+  Future<StopStatus> kdfStop() => _lifecycle.protect(_stop);
 
-      if (_process == null || _process?.pid == 0) {
-        _logCallback('Process is not running, skipping shutdown.');
-        return StopStatus.notRunning;
-      }
-
-      await Future.wait([
-        stdoutSub?.cancel() ?? Future<void>.value(),
-        stderrSub?.cancel() ?? Future<void>.value(),
-      ]);
-
-      if (_process != null && _process!.pid != 0) {
-        await _process?.exitCode.timeout(
-          const Duration(seconds: 10),
-          onTimeout: () {
-            _logCallback('KDF Process did not terminate in time.');
-            stopStatus = StopStatus.errorStopping;
-            return -1; // not used
-          },
-        );
-      }
-
-      _process = null;
-      _logCallback('KDF process cleanup complete');
-    } catch (_) {
-      _logCallback('KDF process cleanup failed');
+  Future<StopStatus> _stop() async {
+    final run = _run;
+    if (run == null) return StopStatus.notRunning;
+    var status = StopStatus.errorStopping;
+    if (_ownsRpcListener(run)) {
+      status = await _kdfRemote.kdfStop();
     }
+    try {
+      await run.finished.timeout(const Duration(seconds: 10));
+    } on TimeoutException {
+      _logCallback('KDF process did not terminate in time');
+      await _terminate(run);
+      return StopStatus.errorStopping;
+    } finally {
+      _kdfRemote.resetHttpClient();
+    }
+    return status;
+  }
 
-    return stopStatus;
+  Future<void> _terminate(_KdfExecutableRun run) async {
+    if (run.exitCode == null) run.process.kill();
+    await run.finished;
   }
 
   @override
   Future<bool> isRunning() async {
-    return (await kdfMainStatus()) == MainStatus.rpcIsUp;
+    final run = _run;
+    return run != null && _ownsRpcListener(run) && await _kdfRemote.isRunning();
   }
 
   @override
-  Future<String?> version() => _kdfRemote.version();
+  Future<String?> version() async {
+    final run = _run;
+    if (_useWindowsStartupPipe && (run == null || !_ownsRpcListener(run))) {
+      return null;
+    }
+    return _kdfRemote.version();
+  }
 
   @override
-  Future<Map<String, dynamic>> mm2Rpc(Map<String, dynamic> request) =>
-      _kdfRemote.mm2Rpc(request);
+  Future<Map<String, dynamic>> mm2Rpc(Map<String, dynamic> request) async {
+    final run = _run;
+    if (_useWindowsStartupPipe && (run == null || !_ownsRpcListener(run))) {
+      throw KdfException(
+        'The Wallet-owned KDF process is not listening',
+        type: KdfExceptionType.notRunning,
+      );
+    }
+    return _kdfRemote.mm2Rpc(request);
+  }
 
   @override
   Future<void> validateSetup() async {
-    if (_process == null) {
+    if (_run == null) {
       throw KdfException(
         'KDF executable is not running. Please start it first.',
         type: KdfExceptionType.notRunning,
@@ -406,45 +442,29 @@ class KdfOperationsLocalExecutable implements IKdfOperations {
   }
 
   @override
-  void resetHttpClient() {
-    // Delegate to remote operations
-    _kdfRemote.resetHttpClient();
-  }
+  void resetHttpClient() => _kdfRemote.resetHttpClient();
 
   @override
   void dispose() {
-    // Cancel and clean up subscriptions
-    stdoutSub?.cancel().ignore();
-    stdoutSub = null;
-    stderrSub?.cancel().ignore();
-    stderrSub = null;
-
-    // Gracefully stop the process if running
-    final capturedProcess = _process;
-    if (capturedProcess != null) {
-      _kdfRemote.kdfStop().timeout(const Duration(seconds: 3)).ignore();
-      unawaited(_gracefulProcessShutdown(capturedProcess));
-    }
-
-    // Clean up remote resources
-    _kdfRemote.dispose();
-  }
-
-  Future<void> _gracefulProcessShutdown(Process capturedProcess) async {
-    try {
-      await capturedProcess.exitCode
-          .timeout(const Duration(seconds: 5))
-          .catchError((_) {
-            capturedProcess.kill();
-            return -1; // Return an int to match Future<int>
-          });
-    } finally {
-      // Only set _process = null if it still equals the captured instance
-      if (_process == capturedProcess) {
-        _process = null;
+    if (_disposed) return;
+    _disposed = true;
+    _lifecycle.protect(() async {
+      try {
+        await _stop();
+      } finally {
+        _kdfRemote.dispose();
       }
-    }
+    }).ignore();
   }
+}
+
+class _KdfExecutableRun {
+  _KdfExecutableRun(this.process, this.handoff);
+
+  final Process process;
+  final WindowsKdfHandoff? handoff;
+  int? exitCode;
+  late final Future<int> finished;
 }
 
 /// A launch failure whose [details] hold only typed metadata about its cause.
