@@ -174,7 +174,7 @@ class KdfOperationsLocalExecutable implements IKdfOperations {
 
     Directory? coinsTempDir;
     WindowsKdfHandoff? handoff;
-    Process? newProcess;
+    _KdfExecutableRun? run;
     try {
       final coinsList = params.value<List<JsonMap>>('coins');
       var startup = JsonMap.of(params)..remove('coins');
@@ -214,32 +214,28 @@ class KdfOperationsLocalExecutable implements IKdfOperations {
           }
         }
       }
-      newProcess = await Process.start(
+      final process = await Process.start(
         executablePath,
         handoff == null ? [startup.toJsonString()] : const [],
         environment: environment,
         includeParentEnvironment: handoff == null,
       );
-      handoff?.trackChild(newProcess);
-      if (_disposed) throw StateError('KDF operations disposed');
-
-      final run = _KdfExecutableRun(newProcess, handoff);
-      _run = run;
-      final stdout = newProcess.stdout.listen((_) {
+      final launchedRun = _KdfExecutableRun(process, handoff);
+      final stdout = process.stdout.listen((_) {
         _logCallback('KDF process stdout event received');
       });
-      final stderr = newProcess.stderr.listen((_) {
+      final stderr = process.stderr.listen((_) {
         _logCallback('KDF process stderr event received');
       });
       final directory = coinsTempDir;
-      run.finished = newProcess.exitCode.then((code) async {
-        run.exitCode = code;
+      launchedRun.finished = process.exitCode.then((code) async {
+        launchedRun.exitCode = code;
         handoff?.closeStartup();
-        if (identical(_run, run)) {
+        if (identical(_run, launchedRun)) {
           // A replacement may start once this run is removed. Cancel the
           // old requests first, except for an intentional stop whose RPC
           // reply is still handled under the lifecycle lock.
-          if (!run.stopRequested) _kdfRemote.resetHttpClient();
+          if (!launchedRun.stopRequested) _kdfRemote.resetHttpClient();
           _run = null;
         }
         _logCallback('KDF process exited with code: $code');
@@ -247,16 +243,22 @@ class KdfOperationsLocalExecutable implements IKdfOperations {
         await _removeCoinsDirectory(directory);
         return code;
       });
-      run.finished.ignore();
+      launchedRun.finished.ignore();
+      // Keep tracking an unsuccessful launch until the process actually exits.
+      // No RPC or startup config is sent until the child is registered.
+      run = launchedRun;
+      _run = launchedRun;
+      handoff?.trackChild(process);
+      if (_disposed) throw StateError('KDF operations disposed');
       _logCallback('KDF executable launched');
-      return run;
+      return launchedRun;
     } catch (error, stackTrace) {
       handoff?.closeStartup();
-      if (newProcess != null) {
-        newProcess.kill();
-        await newProcess.exitCode;
+      if (run != null) {
+        await _terminate(run);
+      } else {
+        await _removeCoinsDirectory(coinsTempDir);
       }
-      await _removeCoinsDirectory(coinsTempDir);
       if (error is KdfException) rethrow;
       throw _LaunchFailure(error, stackTrace);
     }
@@ -403,20 +405,27 @@ class KdfOperationsLocalExecutable implements IKdfOperations {
       status = await _kdfRemote.kdfStop();
     }
     try {
-      await run.finished.timeout(const Duration(seconds: 10));
-    } on TimeoutException {
+      if (await _waitForExit(run, const Duration(seconds: 10))) return status;
       _logCallback('KDF process did not terminate in time');
       await _terminate(run);
       return StopStatus.errorStopping;
     } finally {
       _kdfRemote.resetHttpClient();
     }
-    return status;
   }
 
+  Future<bool> _waitForExit(_KdfExecutableRun run, Duration timeout) =>
+      run.finished.then((_) => true).timeout(timeout, onTimeout: () => false);
+
   Future<void> _terminate(_KdfExecutableRun run) async {
+    const gracePeriod = Duration(seconds: 2);
     if (run.exitCode == null) run.process.kill();
-    await run.finished;
+    if (await _waitForExit(run, gracePeriod)) return;
+    if (!Platform.isWindows && run.exitCode == null) {
+      run.process.kill(ProcessSignal.sigkill);
+      if (await _waitForExit(run, gracePeriod)) return;
+    }
+    _logCallback('KDF process termination wait expired');
   }
 
   @override

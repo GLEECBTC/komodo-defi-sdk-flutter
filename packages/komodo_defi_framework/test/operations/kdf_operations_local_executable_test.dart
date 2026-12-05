@@ -42,8 +42,10 @@ void main() {
   KdfOperationsLocalExecutable operations(
     Future<File?> Function() findExecutable, {
     Directory? temporaryDirectory,
+    Duration startupTimeout = const Duration(seconds: 30),
   }) {
     final kdf = KdfOperationsLocalExecutable.create(
+      startupTimeout: startupTimeout,
       logCallback: logs.add,
       config: config,
       executableFinder: _Finder(findExecutable),
@@ -164,6 +166,27 @@ void main() {
         expect(caches.listSync(), isEmpty);
       },
     );
+
+    test('bounds cleanup when the process ignores SIGTERM', () async {
+      final kdf = script(r"""
+trap '' TERM
+touch "$(dirname "$0")/ignore-term-ready"
+while :; do sleep 0.05; done
+""");
+      final instance = operations(
+        () async => kdf,
+        startupTimeout: const Duration(seconds: 1),
+      );
+
+      final result = await instance
+          .kdfMain(_params)
+          .timeout(const Duration(seconds: 8));
+
+      expect(File('${sandbox.path}/ignore-term-ready').existsSync(), isTrue);
+      expect(result, KdfStartupResult.spawnError);
+      expect(instance.processId, isNull);
+      await exitCleanup();
+    });
 
     test('returns the exit status of a KDF that exits on start', () async {
       final kdf = script('exit 4');
