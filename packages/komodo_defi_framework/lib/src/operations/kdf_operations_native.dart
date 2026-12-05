@@ -15,6 +15,7 @@ import 'package:komodo_defi_framework/src/operations/electrum/electrum_bridging_
 import 'package:komodo_defi_framework/src/operations/electrum/electrum_web_socket_bridge.dart';
 import 'package:komodo_defi_framework/src/operations/electrum/native_wss_electrum_routing.dart';
 import 'package:komodo_defi_framework/src/operations/kdf_operations_interface.dart';
+import 'package:komodo_defi_framework/src/operations/kdf_operations_local_executable.dart';
 import 'package:komodo_defi_framework/src/operations/kdf_response_body.dart';
 import 'package:komodo_defi_types/komodo_defi_type_utils.dart';
 import 'package:komodo_defi_types/komodo_defi_types.dart' show RpcDispatchGuard;
@@ -24,28 +25,39 @@ IKdfOperations createLocalKdfOperations({
   required void Function(String) logCallback,
   required LocalConfig config,
 }) {
-  final KdfOperationsNativeLibrary operations;
-  try {
-    operations = KdfOperationsNativeLibrary.create(
-      logCallback: logCallback,
-      config: config,
-    );
-  } catch (_) {
-    // The executable transport places startup parameters in process arguments.
-    // Never silently move production credentials to that transport when a
-    // native library is missing or incompatible.
-    throw KdfException(
-      'The bundled wallet engine could not be loaded. '
-      'Reinstall or update the app.',
-      type: KdfExceptionType.configurationError,
-    );
-  }
+  final operations =
+      Platform.isWindows &&
+          const bool.fromEnvironment('GLEEC_WINDOWS_EXECUTABLE_KDF')
+      ? KdfOperationsLocalExecutable.create(
+          logCallback: logCallback,
+          config: config,
+          useWindowsStartupPipe: true,
+        )
+      : _createNativeLibraryOperations(logCallback, config);
   return ElectrumBridgingKdfOperations(
     operations,
     routing: kElectrumWebSocketBridgeEnabled
         ? ElectrumWebSocketBridge(log: logCallback)
         : const DropWssElectrumRouting(),
   );
+}
+
+KdfOperationsNativeLibrary _createNativeLibraryOperations(
+  void Function(String) logCallback,
+  LocalConfig config,
+) {
+  try {
+    return KdfOperationsNativeLibrary.create(
+      logCallback: logCallback,
+      config: config,
+    );
+  } catch (_) {
+    throw KdfException(
+      'The bundled wallet engine could not be loaded. '
+      'Reinstall or update the app.',
+      type: KdfExceptionType.configurationError,
+    );
+  }
 }
 
 class KdfOperationsNativeLibrary implements IKdfOperations {

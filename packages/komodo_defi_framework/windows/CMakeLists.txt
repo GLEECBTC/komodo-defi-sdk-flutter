@@ -23,6 +23,10 @@ add_library(${PLUGIN_NAME} SHARED
 # This can be changed to accommodate different builds.
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../src" "${CMAKE_CURRENT_BINARY_DIR}/shared")
 
+target_sources(komodo_defi_framework PRIVATE kdf_startup_pipe.cpp)
+target_compile_features(komodo_defi_framework PRIVATE cxx_std_17)
+target_link_libraries(komodo_defi_framework PRIVATE advapi32 iphlpapi ws2_32)
+
 # Find all .exe and .dll files in the bin directory
 file(GLOB BIN_FILES "${CMAKE_CURRENT_SOURCE_DIR}/bin/*.exe" "${CMAKE_CURRENT_SOURCE_DIR}/bin/*.dll")
 
