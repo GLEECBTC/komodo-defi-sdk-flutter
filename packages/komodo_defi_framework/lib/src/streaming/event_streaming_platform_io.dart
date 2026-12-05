@@ -32,16 +32,27 @@ void _log(String msg) {
   print('[EventStream][IO] $msg');
 }
 
+HttpClient _createHttpClient(IKdfHostConfig config) {
+  final client = HttpClient();
+  if (config is LocalConfig) {
+    // Keep the authenticated preflight and SSE subscription on loopback.
+    client.findProxy = (_) => 'DIRECT';
+  }
+  return client;
+}
+
 /// Performs a preflight RPC check to ensure KDF is ready before SSE connection
 Future<bool> _preflightCheck(IKdfHostConfig cfg) async {
   try {
     _log('Preflight: Checking KDF availability...');
-    final client = HttpClient();
+    final client = _createHttpClient(cfg);
     try {
       final uri = cfg.rpcUrl;
 
       final request = await client.postUrl(uri);
-      request.headers.set('Content-Type', 'application/json');
+      request
+        ..followRedirects = cfg is! LocalConfig
+        ..headers.set('Content-Type', 'application/json');
 
       // Simple version check to verify KDF is responding
       final payload = jsonEncode({
@@ -146,7 +157,7 @@ EventStreamUnsubscribe connectEventStream({
       }
 
       // Step 2: Open SSE connection with proper handshake verification
-      final client = HttpClient()
+      final client = _createHttpClient(cfg)
         ..connectionTimeout = const Duration(seconds: 10);
       if (isClosed) {
         client.close(force: true);
@@ -162,6 +173,7 @@ EventStreamUnsubscribe connectEventStream({
         return;
       }
       request = pendingRequest
+        ..followRedirects = cfg is! LocalConfig
         ..headers.set('Accept', 'text/event-stream')
         ..headers.set('Cache-Control', 'no-cache')
         ..headers.set('Connection', 'keep-alive');
