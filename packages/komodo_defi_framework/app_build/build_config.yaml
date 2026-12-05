@@ -39,9 +39,9 @@ api:
       path: "ios"
 
     macos:
-      matching_pattern: "^kdf-macos-universal2-[a-f0-9]{40}-native-v1\\.zip$"
+      matching_pattern: "^kdf-macos-universal2-[a-f0-9]{40}-native-v2\\.zip$"
       valid_zip_sha256_checksums:
-        - "faab675a9a71eabaa1190e5bfa46fe75da4740d73aac65dbac26c71734cf6e39"
+        - "8ceb7ce56bbe53d98bc5a375cd15ad7b8378e6d0a9ee97d9e3a5726c31fb371c"
       path: "macos/bin"
 
     android-armv7:
