@@ -1,7 +1,7 @@
 {
   "api": {
-    "api_commit_hash": "f9632e0ec771668a6f21b37aede01a30110141cb",
-    "branch": "main",
+    "api_commit_hash": "e40031491d3f1b7a5cd6fcaabc5a17e2e51b16d8",
+    "branch": "dev",
     "fetch_at_build_enabled": true,
     "concurrent_downloads_enabled": true,
     "require_full_commit_hash": true,
@@ -14,55 +14,57 @@
       "linux",
       "windows"
     ],
-    "source_urls": ["https://devbuilds.gleec.com", "https://nebula.decker.im"],
+    "source_urls": [
+      "https://devbuilds.gleec.com",
+      "https://nebula.decker.im"
+    ],
     "platforms": {
       "web": {
         "matching_pattern": "^(?:kdf_[a-f0-9]{7,40}-wasm|mm2_[a-f0-9]{7,40}-wasm|mm2-[a-f0-9]{7,40}-wasm)\\.zip$",
         "valid_zip_sha256_checksums": [
-          "a661362498a434ef29b4578bbab80edfc65086045cf19a3b8abb882f3d5e61f1"
+          "8f218affd35ec860fbc16fcf97bc0496137a2a7c82ad71e743da4b3fec3fd036"
         ],
         "path": "web/kdf/bin"
       },
       "ios": {
         "matching_pattern": "^(?:kdf_[a-f0-9]{7,40}-ios-aarch64|mm2_[a-f0-9]{7,40}-ios-aarch64|mm2-[a-f0-9]{7,40}-ios-aarch64-CI)\\.zip$",
         "valid_zip_sha256_checksums": [
-          "d59f17e446854d5de6fc57ac2831e89dc4c7ee7f1f9266a2abce1cfe9e21ec93"
+          "bd2dfc958452ebe8b8cf3da67025677bb9388609c80e61e7a2ba6fe6430bcb79"
         ],
         "path": "ios"
       },
       "macos": {
-        "matching_pattern": "^(?:kdf-macos-universal2-[a-f0-9]{7,40}|kdf_[a-f0-9]{7,40}-mac-universal)\\.zip$",
-        "matching_preference": ["kdf-macos-universal2-", "mac-universal"],
+        "matching_pattern": "^kdf-macos-universal2-[a-f0-9]{40}-native-v2\\.zip$",
         "valid_zip_sha256_checksums": [
-          "6dfc9149ac7b1017e518163788fe8c8a6d45c1270aae66cc74b83f8e20d34835"
+          "854a098efd26684fd14f6ede2f6d80ff291c9edcf1463d133e2f73997a7747dc"
         ],
         "path": "macos/bin"
       },
       "android-armv7": {
         "matching_pattern": "^(?:kdf_[a-f0-9]{7,40}-android-armv7|mm2_[a-f0-9]{7,40}-android-armv7|mm2-[a-f0-9]{7,40}-android-armv7-CI)\\.zip$",
         "valid_zip_sha256_checksums": [
-          "4ed0faff8d258f1db77c5babeca24b0a861878ec3babc48fdff8558db0fe0e46"
+          "23d81fe89df7d746fceb9ebe7d17f6e3a07ab5b65d614370bed627b374af92e8"
         ],
         "path": "android/app/src/main/cpp/libs/armeabi-v7a"
       },
       "android-aarch64": {
         "matching_pattern": "^(?:kdf_[a-f0-9]{7,40}-android-aarch64|mm2_[a-f0-9]{7,40}-android-aarch64|mm2-[a-f0-9]{7,40}-android-aarch64-CI)\\.zip$",
         "valid_zip_sha256_checksums": [
-          "661c98a26e846c9be5d3b387e0c82a7d5d043b61188deda643ec6a58db317d89"
+          "e6f961f3268661d97660559dac33f264a0b17f9d801fc3dd462ee7b151f80584"
         ],
         "path": "android/app/src/main/cpp/libs/arm64-v8a"
       },
       "linux": {
-        "matching_pattern": "^(?:kdf_[a-f0-9]{7,40}-linux-x86-64|mm2_[a-f0-9]{7,40}-linux-x86-64|mm2-[a-f0-9]{7,40}-Linux-Release)\\.zip$",
+        "matching_pattern": "^kdf_[a-f0-9]{40}-linux-x86-64-native-v1\\.zip$",
         "valid_zip_sha256_checksums": [
-          "dac943647d2f307204a6a01a6a5c34e33c00e8695b88e1ceaf2a7893eba50ff2"
+          "4fa0f32957ac66342e42c180f5714fc08567ca919533f363f4dd011b8580acb0"
         ],
         "path": "linux/bin"
       },
       "windows": {
         "matching_pattern": "^(?:kdf_[a-f0-9]{7,40}-win-x86-64|mm2_[a-f0-9]{7,40}-win-x86-64|mm2-[a-f0-9]{7,40}-Win64)\\.zip$",
         "valid_zip_sha256_checksums": [
-          "61b9b981744f6d252cb36dbdc125b9d98ee4896bede6053f19426c93a56004e6"
+          "59397b8e3be7b62bda52cb01c081b9218fd0c0007251e551d09e14c9ae1ca7a0"
         ],
         "path": "windows/bin"
       }
@@ -71,7 +73,7 @@
   "coins": {
     "fetch_at_build_enabled": true,
     "update_commit_on_build": false,
-    "bundled_coins_repo_commit": "cc8249e85e54467bc2684c2712857711eab55fd2",
+    "bundled_coins_repo_commit": "b4e3fbfb0d3071a3045ef6bd7d45af6569d5955e",
     "coins_repo_api_url": "https://api.github.com/repos/GLEECBTC/coins",
     "coins_repo_content_url": "https://raw.githubusercontent.com/GLEECBTC/coins",
     "coins_repo_branch": "master",

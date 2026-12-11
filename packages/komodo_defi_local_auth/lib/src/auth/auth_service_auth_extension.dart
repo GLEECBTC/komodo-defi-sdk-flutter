@@ -46,6 +46,14 @@ extension KdfAuthServiceAuthExtension on KdfAuthService {
   }
 
   void _emitAuthStateChange(KdfUser? user) {
+    // A reviewed active-wallet deletion revokes its SDK session immediately,
+    // but its prepared credential-cleanup grant must be consumed before the
+    // app observes sign-out. A newer authenticated user supersedes that event.
+    if (_deferDeletionSignOut && user == null) {
+      _deferredDeletionSignOut = true;
+      return;
+    }
+    if (user != null) _deferredDeletionSignOut = false;
     _trackIdentityRecovery(user);
     if (!isAuthTransitionInProgress) _sessions.observe(user);
     if (!_authStateController.isClosed && user != _lastEmittedUser) {
@@ -61,8 +69,10 @@ extension KdfAuthServiceAuthExtension on KdfAuthService {
     KdfStartupConfig config,
     AuthOptions authOptions,
     bool isImported,
-    Map<String, dynamic> initialMetadata,
-  ) async {
+    Map<String, dynamic> initialMetadata, {
+    String? entryId,
+    String? expectedMnemonic,
+  }) async {
     _logger.info('_registerNewUser: Restarting KDF for omitted');
     final restartStopwatch = Stopwatch()..start();
     await _restartKdf(config);
@@ -81,7 +91,10 @@ extension KdfAuthServiceAuthExtension on KdfAuthService {
 
     final walletId = WalletId.fromName(config.walletName!, authOptions);
     final seedValidationStopwatch = Stopwatch()..start();
-    final isBip39Seed = await _isSeedBip39Compatible(config);
+    final isBip39Seed = await _isSeedBip39Compatible(
+      config,
+      expectedMnemonic: expectedMnemonic,
+    );
     seedValidationStopwatch.stop();
     _logger.info(
       '_registerNewUser: seed validation pipeline completed in '
@@ -94,7 +107,7 @@ extension KdfAuthServiceAuthExtension on KdfAuthService {
         metadata: {
           ...initialMetadata,
           'isImported': isImported,
-          walletEntryIdMetadataKey: const Uuid().v4(),
+          walletEntryIdMetadataKey: entryId ?? const Uuid().v4(),
         },
       ),
       persist: false,
@@ -121,7 +134,10 @@ extension KdfAuthServiceAuthExtension on KdfAuthService {
 
   /// Checks if the seed is a valid BIP39 seed phrase.
   /// Throws [AuthException] if the seed could not be obtained from KDF.
-  Future<bool> _isSeedBip39Compatible(KdfStartupConfig config) async {
+  Future<bool> _isSeedBip39Compatible(
+    KdfStartupConfig config, {
+    String? expectedMnemonic,
+  }) async {
     final mnemonicStopwatch = Stopwatch()..start();
     final plaintext = await _getMnemonic(
       encrypted: false,
@@ -136,6 +152,14 @@ extension KdfAuthServiceAuthExtension on KdfAuthService {
     if (plaintext.plaintextMnemonic == null) {
       throw AuthException(
         'Failed to decrypt seed for verification',
+        type: AuthExceptionType.generalAuthError,
+      );
+    }
+
+    if (expectedMnemonic != null &&
+        plaintext.plaintextMnemonic != expectedMnemonic) {
+      throw AuthException(
+        'The recovery phrase does not match the pending wallet restore.',
         type: AuthExceptionType.generalAuthError,
       );
     }

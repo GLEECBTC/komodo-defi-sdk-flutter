@@ -21,6 +21,9 @@ Maintained by [GLEEC](https://www.gleec.com).
 
 Supported platforms: Android, iOS, macOS, Windows, Linux, and Web (WASM).
 
+Development uses Flutter **3.50.0** and its bundled Dart **3.14.0**, pinned in
+`.fvmrc`. See [toolchain setup and validation](docs/FLUTTER_VERSION.md).
+
 See the Komodo DeFi Framework (API) source at `https://github.com/KomodoPlatform/komodo-defi-framework` and a hosted demo at `https://gleec-sdk-playground.web.app`.
 
 ## SDK 0.9.0 release candidate
@@ -42,6 +45,10 @@ for the complete SDK workspace. Read the [migration guide](docs/RELEASE_0.8.0.md
 [release overview](CHANGELOG.md#sdk-080-overview) and
 [validation checklist](docs/RELEASE_0.8.0_CHECKLIST.md). This preparation does not
 publish packages to pub.dev or create a release tag.
+
+## Contributing and branch protection
+
+Follow [Gitflow](docs/GITFLOW_BRANCHING.md) and the [branch-protection runbook](docs/BRANCH_PROTECTION.md). PRs into `dev` use squash; main/release/hotfix targets use merge commits.
 
 ## Quick start (SDK)
 

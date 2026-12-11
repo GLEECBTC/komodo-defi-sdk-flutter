@@ -1,3 +1,7 @@
+## 0.9.0
+
+- Add typed Solana activation, withdrawal and transaction history RPC support.
+
 ## 0.8.0 (2026-10-28)
 
  - **FIX**(build): keep Melos-generated indexes platform-safe and exclude Dart

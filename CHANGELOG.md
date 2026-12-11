@@ -3,6 +3,116 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## SDK 0.10.0 release candidate
+
+See the [migration guide and package versions](docs/RELEASE_0.10.0.md) and
+[release checklist](docs/RELEASE_0.10.0_CHECKLIST.md).
+
+### Additions
+
+- **Solana and SPL wallet support** — Add catalog-driven activation, SOL and
+  classic SPL balance and transaction history handling, and reviewed send
+  intents with durable tracking for uncertain submissions. Trading and
+  withdrawal capabilities follow the engine and catalog policy.
+  [SDK#448](https://github.com/GLEECBTC/komodo-defi-sdk-flutter/pull/448) ·
+  [SDK#454](https://github.com/GLEECBTC/komodo-defi-sdk-flutter/pull/454)
+- **Wallet provisioning and fresh authorization** — Resume interrupted
+  creation by provisioning identity and verify credentials against the expected
+  wallet and session before sensitive actions. A committed deletion can retry
+  local catalog cleanup without repeating the engine deletion.
+  [SDK#448](https://github.com/GLEECBTC/komodo-defi-sdk-flutter/pull/448) ·
+  [SDK#450](https://github.com/GLEECBTC/komodo-defi-sdk-flutter/pull/450)
+
+### Migration
+
+- Custom `IAuthService` implementations and test doubles must provide
+  `verifyPassword` and `retryWalletDeletionCleanup` and accept the additional
+  named parameters on `register`, `updatePassword` and `deleteWallet`. Callers
+  of the default `KdfAuthService` can pass the expected wallet and session into
+  sensitive operations. The defaults preserve the existing simple call forms.
+  [SDK#445](https://github.com/GLEECBTC/komodo-defi-sdk-flutter/pull/445) ·
+  [SDK#448](https://github.com/GLEECBTC/komodo-defi-sdk-flutter/pull/448)
+
+### Fixes
+
+- **Start KDF with the SDK asset catalog** — On startup KDF receives the same
+  resolved catalog the SDK uses for activation. This keeps SPL metadata and
+  other catalog updates consistent across initial launch and session restart.
+  The initial Wallet 0.11.0 preview predates this SDK change.
+  [SDK#455](https://github.com/GLEECBTC/komodo-defi-sdk-flutter/pull/455)
+- **Native Electrum servers are no longer paced** ([@CharlVS]) — ElectrumX
+  1.18+ pads replies on its TCP/SSL ports and, once a session has received
+  about 1 KB, holds small replies until a second has passed since its last
+  send. Native KDF waits for each reply, so activation, balances and UTXO
+  history ran at one request per second, while the web build, on WSS, did
+  not. Native builds now reach WSS servers through a loopback bridge in the
+  framework (`ElectrumBridgingKdfOperations`), keeping SSL as fallback. The
+  first KMD balance went from 13.3 s to 1.2–1.5 s, and a 43-address BTC
+  wallet's from 91 s to 3.7–4.2 s. Build with
+  `--dart-define=KDF_ELECTRUM_WS_BRIDGE=false` to keep the SSL servers alone.
+- **iOS backups leave out the KDF data directory** ([@CharlVS]) —
+  `KdfStartupConfig` marks `Documents/.kdf` as excluded from iCloud and
+  Finder device backups at every start. The directory holds each wallet's
+  password-encrypted seed. Standard iCloud Backup is encrypted with keys
+  Apple holds, so anyone who took over the Apple Account could restore the
+  file and guess the password offline. A new or restored iPhone now starts
+  without the wallet, as Android already does, and the recovery phrase
+  restores it. macOS keeps its backups: there the flag would opt out of Time
+  Machine, whose disks the user holds.
+- **More open files for native KDF** ([@CharlVS]) — Before KDF starts, the
+  framework raises the process's open-file soft limit to 10240, capped at the
+  hard limit and never lowered. iOS and macOS apps start at 256, or 2560 once
+  Foundation initializes `NSFileHandle`, and KDF shares that budget with the
+  app. 10240 is the kernel's per-process ceiling on devices with less than
+  12 GB of RAM.
+- **KDF data leaves Documents on Windows and Linux** ([@CharlVS]) — With the
+  new `KomodoDefiSdkConfig.desktopDataDirectory`, KDF keeps its data in
+  `%LOCALAPPDATA%\<windowsFolder>\kdf` or `$XDG_DATA_HOME/<linuxFolder>/kdf`
+  instead of `Documents/.kdf`. Windows often backs Documents up to OneDrive,
+  which uploaded each wallet's password-encrypted seed and synced KDF's
+  databases while they were written. Before KDF first starts, the old folder
+  is renamed `.kdf.moved` and a README takes its place; its data is copied,
+  every file is read back and compared, and one rename commits the copy.
+  A running KDF defers migration and cleanup. After the first successful wallet
+  open from the new folder and a seven-day grace period, cleanup removes only
+  the unchanged files in `.kdf.moved`. A failure before the commit puts the
+  old folder back, and the next start tries again. Without the setting,
+  nothing changes.
+- **Market-data history retries** ([@CharlVS]) — CoinPaprika history requests
+  start at the first UTC midnight the plan accepts. CoinPaprika reads a
+  date-only start as 00:00 UTC, so the first 90-day batch of a year was always
+  refused. A 402 "not allowed in this plan" is a plan limitation; any other 402
+  is a rate limit, thrown as a typed `MarketDataApiException` that repository
+  fallback backs off from. Failed history batches throw so fallback
+  repositories are tried and temporary gaps are not cached as unavailable.
+  `CexMarketDataManager` keeps past days' prices across its five-minute cache
+  rotation, waits an hour before asking again for a past day no repository
+  priced, and prices today with the current price. Repeated
+  `fiatPriceHistory` calls no longer re-request a coin's whole history.
+  Partial history is completed from other providers; rate-limit reordering
+  does not skip healthy providers. Future dates remain unavailable, and a
+  request spanning midnight cannot permanently cache an unfinished day.
+- **Activation backs off from assets that keep failing** ([@CharlVS]) —
+  After three consecutive activation failures with the same error,
+  `SharedActivationCoordinator` refuses further attempts for that asset
+  without contacting KDF, with an `ActivationDeferredException`. It waits one
+  minute, doubling up to 30 minutes. A success, a different error, a wallet
+  change, a policy lookup that recovers from `unavailable`, changed
+  restrictions or `KomodoDefiSdk.resetActivationBackoff` starts over.
+  `activationDeferral` reports the deferral in force. Balance recovery for an
+  asset that failed to activate now polls alone instead of also running a
+  stale-balance guard on the same 30-second interval. Concurrent callers that
+  both missed the pending-activation check now share one attempt.
+
+### Build inputs
+
+- The `dev` SDK uses the combined Solana and Bitcoin/TRON LI.FI preview
+  engine at `fd8249c9`. The SDK release must replace it with the equivalent
+  official engine and verify all seven archive hashes and the bundled coins
+  catalog before an app release pins SDK `main`.
+  [SDK#457](https://github.com/GLEECBTC/komodo-defi-sdk-flutter/pull/457) ·
+  [KDF#49](https://github.com/GLEECBTC/kdf-internal/pull/49)
+
 ## 2026-10-28 — SDK 0.9.0 release preparation
 
 Updated 13 November 2026 for the official KDF main build. The

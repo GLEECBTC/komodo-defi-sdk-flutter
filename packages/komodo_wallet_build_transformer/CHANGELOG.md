@@ -1,3 +1,7 @@
+## 0.5.2
+
+- Keep GitHub authentication headers out of build logs.
+
 ## 0.5.1 (2026-10-28)
 
  - **FIX**(github): keep authentication tokens out of failed API request logs.

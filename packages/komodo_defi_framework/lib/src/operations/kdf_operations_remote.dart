@@ -7,6 +7,7 @@ import 'package:komodo_defi_framework/src/config/kdf_logging_config.dart';
 import 'package:komodo_defi_framework/src/operations/kdf_operations_interface.dart';
 import 'package:komodo_defi_framework/src/operations/kdf_response_body.dart';
 import 'package:komodo_defi_types/komodo_defi_type_utils.dart';
+import 'package:komodo_defi_types/komodo_defi_types.dart' show RpcDispatchGuard;
 
 class KdfOperationsRemote implements IKdfOperations {
   // TODO! Add wallet password and name or add the config object
@@ -17,8 +18,17 @@ class KdfOperationsRemote implements IKdfOperations {
     required Uri rpcUrl,
     required String userpass,
     Duration stopTimeout = const Duration(seconds: 5),
+    http.Client Function()? clientFactory,
+    bool followRedirects = true,
   }) {
-    return KdfOperationsRemote._(logCallback, rpcUrl, userpass, stopTimeout);
+    return KdfOperationsRemote._(
+      logCallback,
+      rpcUrl,
+      userpass,
+      stopTimeout,
+      clientFactory ?? http.Client.new,
+      followRedirects,
+    );
   }
 
   KdfOperationsRemote._(
@@ -26,11 +36,15 @@ class KdfOperationsRemote implements IKdfOperations {
     this._rpcUrl,
     this._userpass,
     this._stopTimeout,
+    this._clientFactory,
+    this._followRedirects,
   );
   final void Function(String) _logCallback;
   final String _userpass;
 
   final Uri _rpcUrl;
+  final http.Client Function() _clientFactory;
+  final bool _followRedirects;
 
   /// How long [kdfStop] waits for the engine to answer `stop`. A stop runs
   /// while the auth service holds the engine, so it must not wait for good.
@@ -130,9 +144,8 @@ class KdfOperationsRemote implements IKdfOperations {
   @override
   Future<StopStatus> kdfStop() async {
     try {
-      final stopResultResponse = await mm2Rpc({
-        'method': 'stop',
-      }).timeout(_stopTimeout);
+      final stopResultResponse = await mm2Rpc({'method': 'stop'})
+          .timeout(_stopTimeout);
 
       _log('KDF stop response received');
 
@@ -177,10 +190,16 @@ class KdfOperationsRemote implements IKdfOperations {
 
     late final http.Response response;
 
-    final client = http.Client();
+    final client = _clientFactory();
     _inFlight.add(client);
     try {
-      response = await client.post(_baseUrl, body: json.encode(request));
+      if (request['method'] case final String method) {
+        RpcDispatchGuard.ensureCurrent(method);
+      }
+      final rpcRequest = http.Request('POST', _baseUrl)
+        ..followRedirects = _followRedirects
+        ..body = json.encode(request);
+      response = await http.Response.fromStream(await client.send(rpcRequest));
     } on http.ClientException {
       // ClientException can include a credential-bearing URL. Keep the public
       // failure stable and free of transport internals.

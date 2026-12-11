@@ -1,3 +1,7 @@
+## 0.8.0
+
+- Add SDK catalog startup, verified desktop data migration, iOS backup exclusions and the native Electrum WebSocket bridge.
+
 ## 0.7.0 (2026-10-28)
 
 

@@ -1,3 +1,7 @@
+## 0.3.5
+
+- Improve fee formatting and card presentation and update SDK types.
+
 ## 0.3.4 (2026-10-28)
 
  - **CHORE**(deps): align SDK 0.9.0 workspace dependency constraints.
