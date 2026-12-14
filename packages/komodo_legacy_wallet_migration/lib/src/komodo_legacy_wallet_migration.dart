@@ -78,36 +78,21 @@ class KomodoLegacyWalletMigration {
       final requestedZhtlcCoinIds = await _readRequestedZhtlcCoinIds(
         sourceWallet.walletId,
       );
-      final zhtlcTickers = <String>{
-        ...sourceWallet.activatedCoins,
-        ...requestedZhtlcCoinIds,
-      };
       final walletExtras = await _readWalletExtras(sourceWallet);
       final seedPhrase = await _secureStorage.read(cleanupKeys.seedKey);
       if (seedPhrase != null && seedPhrase.isNotEmpty) {
+        final cleanupPlan = _buildCleanupPlan(
+          sourceWallet: sourceWallet,
+          wallets: wallets,
+          cleanupKeys: cleanupKeys,
+          requestedZhtlcCoinIds: requestedZhtlcCoinIds,
+        );
         return LegacyWalletSecrets(
           sourceWallet: sourceWallet,
           seedPhrase: seedPhrase,
-          secureStorageKeysToDelete: <String>[
-            ...cleanupKeys.toDelete,
-            ...zhtlcTickers.map(
-              (ticker) => '${sourceWallet.walletId}_task_id_$ticker',
-            ),
-          ],
-          genericStorageKeysToDelete:
-              _shouldDeleteGenericSessionKeys(
-                sourceWallet: sourceWallet,
-                wallets: wallets,
-              )
-              ? const <String>[
-                  _genericPinKey,
-                  _genericCamoPinKey,
-                  _genericPassphraseKey,
-                ]
-              : const <String>[],
-          sharedPreferencesKeysToDelete: <String>[
-            '$_zCoinActivationRequestedKeyPrefix${sourceWallet.walletId}',
-          ],
+          secureStorageKeysToDelete: cleanupPlan.secureStorageKeys,
+          genericStorageKeysToDelete: cleanupPlan.genericStorageKeys,
+          sharedPreferencesKeysToDelete: cleanupPlan.sharedPreferencesKeys,
           requestedZhtlcCoinIds: requestedZhtlcCoinIds,
           legacyZhtlcSyncType:
               (await _sharedPreferencesStore.read(_zhtlcSyncTypeKey))
@@ -142,6 +127,11 @@ class KomodoLegacyWalletMigration {
   }
 
   /// Deletes legacy database rows and secure-storage keys for [wallet].
+  ///
+  /// The wallet's password-hash key is deleted last, only once the database
+  /// rows are gone. If an earlier call deleted the seed but could not delete
+  /// the database rows, the wallet is still listed and a retry without
+  /// [secrets] authenticates [password] against that hash instead.
   Future<LegacyWalletCleanupResult> deleteLegacyWalletData({
     required LegacyWalletRecord wallet,
     required String password,
@@ -155,30 +145,36 @@ class KomodoLegacyWalletMigration {
     }
 
     try {
-      final resolvedSecrets =
-          secrets ??
-          await readWalletSecrets(
-            wallet: wallet,
-            password: password,
-          );
+      final cleanupPlan = secrets != null
+          ? _CleanupPlan.fromSecrets(secrets)
+          : await _resolveCleanupPlan(wallet: wallet, password: password);
 
+      // Keep the password hash until the metadata is gone: once the seed key
+      // is deleted it is the only way a retry can authenticate the password.
+      final passwordHashKey = _passwordHashKey(cleanupPlan.sourceWallet);
       final criticalDeletionResult = await _deleteSecureStorageKeys(
-        resolvedSecrets.secureStorageKeysToDelete,
+        cleanupPlan.secureStorageKeys
+            .where((key) => key != passwordHashKey)
+            .toList(),
       );
       final genericDeletionResult = await _deleteSecureStorageKeys(
-        resolvedSecrets.genericStorageKeysToDelete,
+        cleanupPlan.genericStorageKeys,
       );
       final sharedPrefsDeletionResult = await _deleteSharedPreferencesKeys(
-        resolvedSecrets.sharedPreferencesKeysToDelete,
+        cleanupPlan.sharedPreferencesKeys,
       );
 
       var metadataDeleted = false;
+      var passwordHashDeletionResult = const _KeyDeletionResult(
+        deletedKeys: <String>[],
+        failedKeys: <String>[],
+      );
       String? warningMessage;
       final failedCriticalKeys = criticalDeletionResult.failedKeys;
       if (failedCriticalKeys.isEmpty) {
         try {
           await _metadataStore.deleteWalletData(
-            walletId: resolvedSecrets.sourceWallet.walletId,
+            walletId: cleanupPlan.sourceWallet.walletId,
           );
           metadataDeleted = true;
         } on LegacyWalletMigrationException catch (error) {
@@ -189,14 +185,22 @@ class KomodoLegacyWalletMigration {
             'Legacy secret cleanup incomplete. '
             'The legacy wallet remains listed so cleanup can be retried.';
       }
+      if (metadataDeleted &&
+          cleanupPlan.secureStorageKeys.contains(passwordHashKey)) {
+        passwordHashDeletionResult = await _deleteSecureStorageKeys(
+          <String>[passwordHashKey],
+        );
+      }
 
       final deletedKeys = <String>[
         ...criticalDeletionResult.deletedKeys,
         ...genericDeletionResult.deletedKeys,
+        ...passwordHashDeletionResult.deletedKeys,
       ];
       final failedKeys = <String>[
         ...criticalDeletionResult.failedKeys,
         ...genericDeletionResult.failedKeys,
+        ...passwordHashDeletionResult.failedKeys,
       ];
       final failedSharedPreferencesKeys = sharedPrefsDeletionResult.failedKeys;
 
@@ -230,6 +234,85 @@ class KomodoLegacyWalletMigration {
         'Failed to delete legacy wallet data: $error',
       );
     }
+  }
+
+  /// Resolves the keys [deleteLegacyWalletData] removes when the caller did
+  /// not pass the secrets returned by [readWalletSecrets].
+  ///
+  /// When the seed key is present this matches [readWalletSecrets]. When it is
+  /// already gone (an earlier cleanup deleted it but not the metadata), the
+  /// password is checked against the retained password hash instead, so the
+  /// remaining cleanup can be retried. With neither, the password cannot be
+  /// verified and [LegacyWalletMigrationException.incorrectPassword] is thrown.
+  Future<_CleanupPlan> _resolveCleanupPlan({
+    required LegacyWalletRecord wallet,
+    required String password,
+  }) async {
+    final wallets = await _listWallets();
+    final sourceWallet = _findWalletById(wallet, wallets);
+    final cleanupKeys = _buildSecureStorageKeys(
+      wallet: sourceWallet,
+      password: password,
+    );
+    final seedPhrase = await _secureStorage.read(cleanupKeys.seedKey);
+    if (seedPhrase == null || seedPhrase.isEmpty) {
+      final passwordHash = await _secureStorage.read(
+        _passwordHashKey(sourceWallet),
+      );
+      final isValid =
+          passwordHash != null &&
+          await _passwordVerifier.verifySeedPassword(
+            password: password,
+            encodedHash: passwordHash,
+          );
+      if (!isValid) {
+        throw const LegacyWalletMigrationException.incorrectPassword();
+      }
+    }
+
+    return _buildCleanupPlan(
+      sourceWallet: sourceWallet,
+      wallets: wallets,
+      cleanupKeys: cleanupKeys,
+      requestedZhtlcCoinIds: await _readRequestedZhtlcCoinIds(
+        sourceWallet.walletId,
+      ),
+    );
+  }
+
+  _CleanupPlan _buildCleanupPlan({
+    required LegacyWalletRecord sourceWallet,
+    required List<LegacyWalletRecord> wallets,
+    required _SecureStorageKeys cleanupKeys,
+    required List<String> requestedZhtlcCoinIds,
+  }) {
+    final zhtlcTickers = <String>{
+      ...sourceWallet.activatedCoins,
+      ...requestedZhtlcCoinIds,
+    };
+    return _CleanupPlan(
+      sourceWallet: sourceWallet,
+      secureStorageKeys: <String>[
+        ...cleanupKeys.toDelete,
+        ...zhtlcTickers.map(
+          (ticker) => '${sourceWallet.walletId}_task_id_$ticker',
+        ),
+      ],
+      genericStorageKeys:
+          _shouldDeleteGenericSessionKeys(
+            sourceWallet: sourceWallet,
+            wallets: wallets,
+          )
+          ? const <String>[
+              _genericPinKey,
+              _genericCamoPinKey,
+              _genericPassphraseKey,
+            ]
+          : const <String>[],
+      sharedPreferencesKeys: <String>[
+        '$_zCoinActivationRequestedKeyPrefix${sourceWallet.walletId}',
+      ],
+    );
   }
 
   String _passwordHashKey(LegacyWalletRecord wallet) {
@@ -353,6 +436,28 @@ class _SecureStorageKeys {
 
   final String seedKey;
   final List<String> toDelete;
+}
+
+class _CleanupPlan {
+  const _CleanupPlan({
+    required this.sourceWallet,
+    required this.secureStorageKeys,
+    required this.genericStorageKeys,
+    required this.sharedPreferencesKeys,
+  });
+
+  _CleanupPlan.fromSecrets(LegacyWalletSecrets secrets)
+    : this(
+        sourceWallet: secrets.sourceWallet,
+        secureStorageKeys: secrets.secureStorageKeysToDelete,
+        genericStorageKeys: secrets.genericStorageKeysToDelete,
+        sharedPreferencesKeys: secrets.sharedPreferencesKeysToDelete,
+      );
+
+  final LegacyWalletRecord sourceWallet;
+  final List<String> secureStorageKeys;
+  final List<String> genericStorageKeys;
+  final List<String> sharedPreferencesKeys;
 }
 
 class _KeyDeletionResult {

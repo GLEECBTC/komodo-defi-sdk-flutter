@@ -304,7 +304,6 @@ void main() {
           secureStorage.deleteCalls,
           <String>[
             'KeyEncryption.SEEDsecretLegacy Walletwallet-1',
-            'passwordKeyEncryption.SEEDLegacy Walletwallet-1',
             'KeyEncryption.PINsecretLegacy Walletwallet-1',
             'KeyEncryption.CAMOPINsecretLegacy Walletwallet-1',
             'wallet-1_task_id_KMD',
@@ -312,8 +311,179 @@ void main() {
             'pin',
             'camoPin',
             'passphrase',
+            'passwordKeyEncryption.SEEDLegacy Walletwallet-1',
           ],
         );
+        expect(
+          result.deletedSecureStorageKeys,
+          contains('passwordKeyEncryption.SEEDLegacy Walletwallet-1'),
+        );
+        expect(secureStorage.values, isEmpty);
+      },
+    );
+
+    test(
+      'deleteLegacyWalletData keeps the password hash when metadata deletion '
+      'fails',
+      () async {
+        secureStorage.values.addAll(<String, String>{
+          'passwordKeyEncryption.SEEDLegacy Walletwallet-1': 'hash-value',
+          'KeyEncryption.SEEDsecretLegacy Walletwallet-1': 'seed words',
+        });
+        metadataStore.deleteFailures = 1;
+
+        final result = await migration.deleteLegacyWalletData(
+          wallet: storedWallet,
+          password: 'secret',
+        );
+
+        expect(result.status, LegacyWalletCleanupStatus.partial);
+        expect(result.metadataDeleted, isFalse);
+        expect(result.warningMessage, 'metadata delete failed');
+        expect(
+          secureStorage.values.keys,
+          <String>['passwordKeyEncryption.SEEDLegacy Walletwallet-1'],
+        );
+        expect(
+          result.deletedSecureStorageKeys,
+          isNot(contains('passwordKeyEncryption.SEEDLegacy Walletwallet-1')),
+        );
+        expect(await migration.listLegacyWallets(), <LegacyWalletRecord>[
+          storedWallet,
+        ]);
+      },
+    );
+
+    test(
+      'deleteLegacyWalletData can be retried with the password after '
+      'metadata deletion fails',
+      () async {
+        secureStorage.values.addAll(<String, String>{
+          'passwordKeyEncryption.SEEDLegacy Walletwallet-1': 'hash-value',
+          'KeyEncryption.SEEDsecretLegacy Walletwallet-1': 'seed words',
+        });
+        metadataStore.deleteFailures = 1;
+
+        await migration.deleteLegacyWalletData(
+          wallet: storedWallet,
+          password: 'secret',
+        );
+        final retry = await migration.deleteLegacyWalletData(
+          wallet: storedWallet,
+          password: 'secret',
+        );
+
+        expect(retry.isComplete, isTrue);
+        expect(retry.metadataDeleted, isTrue);
+        expect(metadataStore.deletedWalletIds, <String>['wallet-1']);
+        expect(await migration.listLegacyWallets(), isEmpty);
+        expect(secureStorage.values, isEmpty);
+        expect(passwordVerifier.passwordsChecked, <String>['secret']);
+        expect(passwordVerifier.hashesChecked, <String>['hash-value']);
+      },
+    );
+
+    test(
+      'deleteLegacyWalletData retry rejects a wrong password after metadata '
+      'deletion fails',
+      () async {
+        secureStorage.values.addAll(<String, String>{
+          'passwordKeyEncryption.SEEDLegacy Walletwallet-1': 'hash-value',
+          'KeyEncryption.SEEDsecretLegacy Walletwallet-1': 'seed words',
+        });
+        metadataStore.deleteFailures = 1;
+
+        await migration.deleteLegacyWalletData(
+          wallet: storedWallet,
+          password: 'secret',
+        );
+        passwordVerifier.isValid = false;
+
+        await expectLater(
+          () => migration.deleteLegacyWalletData(
+            wallet: storedWallet,
+            password: 'wrong',
+          ),
+          throwsA(
+            isA<LegacyWalletMigrationException>().having(
+              (error) => error.type,
+              'type',
+              LegacyWalletMigrationExceptionType.incorrectPassword,
+            ),
+          ),
+        );
+
+        expect(metadataStore.deletedWalletIds, isEmpty);
+        expect(
+          secureStorage.values.keys,
+          <String>['passwordKeyEncryption.SEEDLegacy Walletwallet-1'],
+        );
+        expect(passwordVerifier.passwordsChecked, <String>['wrong']);
+      },
+    );
+
+    test(
+      'deleteLegacyWalletData rejects a retry when neither the seed nor the '
+      'password hash remains',
+      () async {
+        await expectLater(
+          () => migration.deleteLegacyWalletData(
+            wallet: storedWallet,
+            password: 'secret',
+          ),
+          throwsA(
+            isA<LegacyWalletMigrationException>().having(
+              (error) => error.type,
+              'type',
+              LegacyWalletMigrationExceptionType.incorrectPassword,
+            ),
+          ),
+        );
+
+        expect(passwordVerifier.passwordsChecked, isEmpty);
+        expect(secureStorage.deleteCalls, isEmpty);
+        expect(metadataStore.deletedWalletIds, isEmpty);
+      },
+    );
+
+    test(
+      'deleteLegacyWalletData can be retried after a critical key fails '
+      'deletion once the seed is gone',
+      () async {
+        secureStorage.values.addAll(<String, String>{
+          'passwordKeyEncryption.SEEDLegacy Walletwallet-1': 'hash-value',
+          'KeyEncryption.SEEDsecretLegacy Walletwallet-1': 'seed words',
+          'KeyEncryption.PINsecretLegacy Walletwallet-1': 'pin-value',
+        });
+        secureStorage.keysThatFailDeletion.add(
+          'KeyEncryption.PINsecretLegacy Walletwallet-1',
+        );
+
+        final first = await migration.deleteLegacyWalletData(
+          wallet: storedWallet,
+          password: 'secret',
+        );
+
+        expect(first.status, LegacyWalletCleanupStatus.partial);
+        expect(first.metadataDeleted, isFalse);
+        expect(first.warningMessage, contains('can be retried'));
+        expect(
+          secureStorage.values.keys,
+          unorderedEquals(<String>[
+            'passwordKeyEncryption.SEEDLegacy Walletwallet-1',
+            'KeyEncryption.PINsecretLegacy Walletwallet-1',
+          ]),
+        );
+
+        secureStorage.keysThatFailDeletion.clear();
+        final retry = await migration.deleteLegacyWalletData(
+          wallet: storedWallet,
+          password: 'secret',
+        );
+
+        expect(retry.isComplete, isTrue);
+        expect(metadataStore.deletedWalletIds, <String>['wallet-1']);
+        expect(secureStorage.values, isEmpty);
       },
     );
 
@@ -450,21 +620,30 @@ void main() {
 }
 
 class _FakeMetadataStore implements LegacyWalletMetadataStore {
-  _FakeMetadataStore({required this.wallets});
+  _FakeMetadataStore({required List<LegacyWalletRecord> wallets})
+    : wallets = List<LegacyWalletRecord>.of(wallets);
 
   final List<LegacyWalletRecord> wallets;
   int listWalletsCalls = 0;
+  int deleteFailures = 0;
   final List<String> deletedWalletIds = <String>[];
 
   @override
   Future<void> deleteWalletData({required String walletId}) async {
+    if (deleteFailures > 0) {
+      deleteFailures -= 1;
+      throw const LegacyWalletMigrationException.storageAccessError(
+        'metadata delete failed',
+      );
+    }
     deletedWalletIds.add(walletId);
+    wallets.removeWhere((wallet) => wallet.walletId == walletId);
   }
 
   @override
   Future<List<LegacyWalletRecord>> listWallets() async {
     listWalletsCalls += 1;
-    return wallets;
+    return List<LegacyWalletRecord>.of(wallets);
   }
 }
 
@@ -480,6 +659,7 @@ class _FakeSecureStorage implements LegacySecureStorage {
       throw StateError('delete failed for $key');
     }
     deleteCalls.add(key);
+    values.remove(key);
   }
 
   @override
