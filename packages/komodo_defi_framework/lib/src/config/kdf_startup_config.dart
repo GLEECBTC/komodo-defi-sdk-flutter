@@ -14,7 +14,7 @@ import 'package:komodo_defi_framework/src/native/backup_exclusion.dart';
 import 'package:komodo_defi_framework/src/native/backup_exclusion_stub.dart'
     if (dart.library.io) 'package:komodo_defi_framework/src/native/backup_exclusion_native.dart';
 import 'package:komodo_defi_framework/src/services/seed_node_service.dart'
-    show SeedNodeService;
+    show SeedNodeLoader, SeedNodeService;
 import 'package:komodo_defi_types/komodo_defi_type_utils.dart';
 import 'package:komodo_defi_types/komodo_defi_types.dart';
 import 'package:path/path.dart' as path;
@@ -219,6 +219,8 @@ class KdfStartupConfig {
     return (home, dbDir);
   }
 
+  /// [loadSeedNodes] supplies the seed nodes. The default waits for the
+  /// remote list and falls back to the bundled one.
   static Future<KdfStartupConfig> noAuthStartup({
     String? rpcPassword,
     String? rpcIp,
@@ -228,14 +230,14 @@ class KdfStartupConfig {
     LifiIntegratorConfig? lifiIntegrator,
     KdfDesktopDataDirectory? desktopDataDirectory,
     KdfStartupCatalog catalog = KdfStartupCatalog.bundled,
+    SeedNodeLoader loadSeedNodes = SeedNodeService.fetchSeedNodes,
   }) async {
     final (String? home, String? dbDir) = await _getAndSetupUserHome(
       desktopDataDirectory: desktopDataDirectory,
       rpcPort: rpcPort,
     );
 
-    final (seedNodes: seeds, netId: netId) =
-        await SeedNodeService.fetchSeedNodes();
+    final (seedNodes: seeds, netId: netId) = await loadSeedNodes();
 
     return KdfStartupConfig._(
       walletName: null,
