@@ -1,0 +1,1552 @@
+{
+ "ARRR": {
+  "coin": "ARRR",
+  "type": "ZHTLC",
+  "name": "Pirate",
+  "coinpaprika_id": "arrr-pirate",
+  "coingecko_id": "pirate-chain",
+  "livecoinwatch_id": "ARRR",
+  "explorer_url": "https://explorer.piratechain.com/",
+  "explorer_tx_url": "tx/",
+  "explorer_address_url": "address/",
+  "supported": [],
+  "active": false,
+  "is_testnet": false,
+  "currently_enabled": false,
+  "wallet_only": true,
+  "light_wallet_d_servers": [
+   "https://lightwalletd1.cryptoforge.cc:443",
+   "https://lightwalletd2.cryptoforge.cc:443",
+   "https://pirate.mathnodes.com:443",
+   "https://arrr.qortal.link:443",
+   "https://arrr2.qortal.link:443",
+   "https://arrr3.qortal.link:443",
+   "https://lightd1.pirate.black:443",
+   "https://electrum1.cipig.net:9447",
+   "https://electrum2.cipig.net:9447"
+  ],
+  "light_wallet_d_servers_wss": [
+   "https://arrr.electrum1.cipig.net:19447",
+   "https://arrr.electrum2.cipig.net:19447"
+  ],
+  "asset": "PIRATE",
+  "fname": "Pirate",
+  "is_privacy_coin": true,
+  "txversion": 4,
+  "overwintered": 1,
+  "mm2": 1,
+  "avg_blocktime": 60,
+  "protocol": {
+   "type": "ZHTLC",
+   "protocol_data": {
+    "consensus_params": {
+     "overwinter_activation_height": 152855,
+     "sapling_activation_height": 152855,
+     "ironwood_activation_height": 4161185,
+     "blossom_activation_height": null,
+     "heartwood_activation_height": null,
+     "canopy_activation_height": null,
+     "coin_type": 133,
+     "hrp_sapling_extended_spending_key": "secret-extended-key-main",
+     "hrp_sapling_extended_full_viewing_key": "zxviews",
+     "hrp_sapling_payment_address": "zs",
+     "b58_pubkey_address_prefix": [
+      28,
+      184
+     ],
+     "b58_script_address_prefix": [
+      28,
+      189
+     ]
+    },
+    "check_point_block": {
+     "height": 1900000,
+     "time": 1652512363,
+     "hash": "44797f3bb78323a7717007f1e289a3689e0b5b3433385dbd8e6f6a1700000000",
+     "sapling_tree": "01e40c26f4a28071535b95ae637d30a209531e92a33de0a649e51183771025fd0f016cdc51442fcb328d047a709dc0f41e0173953404711045b3ef3036d7fd4151271501d6c94c5ce6787826af809aaee83768c4b7d4f02c8dc2d24cf60ed5f127a5d730018a752ea9d9efb3e1ac0e6e705ac9f7f9863cfa8f612ad43802175338d8d7cc6000000001fc3542434eff03075ea5f0a64f1dfb2f042d281b1a057e9f6c765b533ce51219013ad9484b1e901e62b93e7538f913dcb27695380c3bc579e79f5cc900f28e596e0001431da5f01fe11d58300134caf5ac76e0b1b7486fd02425dd8871bca4afa94d4b01bb39de1c1d10a25ce0cc775bc74b6b0f056c28639e7c5b7651bb8460060085530000000001732ddf661e68c9e335599bb0b18b048d2f1c06b20eabd18239ad2f3cc45fa910014496bab5eedab205b5f2a206bd1db30c5bc8bc0c1914a102f87010f3431be21a0000010b5fd8e7610754075f936463780e85841f3ab8ca2978f9afdf7c2c250f16a75f01db56bc66eb1cd54ec6861e5cf24af2f4a17991556a52ca781007569e95b9842401c03877ecdd98378b321250640a1885604d675aaa50380e49da8cfa6ff7deaf15"
+    },
+    "z_derivation_path": "m/32'/141'"
+   }
+  },
+  "derivation_path": "m/44'/141'",
+  "required_confirmations": 5,
+  "requires_notarization": false,
+  "checkpoint_height": 1900000,
+  "checkpoint_blocktime": 1652512363,
+  "electrum": [
+   {
+    "url": "arrr.electrum1.cipig.net:10008",
+    "contact": [
+     {
+      "email": "cipi@komodoplatform.com"
+     },
+     {
+      "discord": "cipi#4502"
+     }
+    ],
+    "protocol": "TCP"
+   },
+   {
+    "url": "arrr.electrum1.cipig.net:20008",
+    "protocol": "SSL",
+    "contact": [
+     {
+      "email": "cipi@komodoplatform.com"
+     },
+     {
+      "discord": "cipi#4502"
+     }
+    ]
+   },
+   {
+    "url": "arrr.electrum1.cipig.net:30008",
+    "protocol": "WSS",
+    "contact": [
+     {
+      "email": "cipi@komodoplatform.com"
+     },
+     {
+      "discord": "cipi#4502"
+     }
+    ]
+   },
+   {
+    "url": "arrr.electrum2.cipig.net:10008",
+    "contact": [
+     {
+      "email": "cipi@komodoplatform.com"
+     },
+     {
+      "discord": "cipi#4502"
+     }
+    ],
+    "protocol": "TCP"
+   },
+   {
+    "url": "arrr.electrum2.cipig.net:20008",
+    "protocol": "SSL",
+    "contact": [
+     {
+      "email": "cipi@komodoplatform.com"
+     },
+     {
+      "discord": "cipi#4502"
+     }
+    ]
+   },
+   {
+    "url": "arrr.electrum2.cipig.net:30008",
+    "protocol": "WSS",
+    "contact": [
+     {
+      "email": "cipi@komodoplatform.com"
+     },
+     {
+      "discord": "cipi#4502"
+     }
+    ]
+   }
+  ],
+  "explorer_block_url": "block/"
+ },
+ "ATOM": {
+  "active": false,
+  "avg_blocktime": 7,
+  "binance_id": "ATOM",
+  "coin": "ATOM",
+  "coingecko_id": "cosmos",
+  "coinpaprika_id": "atom-cosmos",
+  "currently_enabled": false,
+  "derivation_path": "m/44'/118'",
+  "explorer_address_url": "account/",
+  "explorer_block_url": "block/",
+  "explorer_tx_url": "txs/",
+  "explorer_url": "https://www.mintscan.io/cosmos/",
+  "fname": "Cosmos",
+  "is_testnet": false,
+  "livecoinwatch_id": "ATOM",
+  "mm2": 1,
+  "name": "Cosmos",
+  "protocol": {
+   "protocol_data": {
+    "account_prefix": "cosmos",
+    "chain_id": "cosmoshub-4",
+    "chain_registry_name": "cosmoshub",
+    "decimals": 6,
+    "denom": "uatom",
+    "ibc_channels": {
+     "iaa": 91,
+     "osmo": 141
+    }
+   },
+   "type": "TENDERMINT"
+  },
+  "rpc_urls": [
+   {
+    "url": "https://cosmos-rpc.publicnode.com",
+    "ws_url": "wss://cosmos-rpc.publicnode.com/websocket"
+   },
+   {
+    "url": "https://rpc.cosmos.directory/cosmoshub"
+   }
+  ],
+  "supported": [],
+  "type": "TENDERMINT",
+  "wallet_only": true
+ },
+ "ATOM-IBC_IRIS": {
+  "active": false,
+  "avg_blocktime": 7,
+  "binance_id": "ATOM",
+  "coin": "ATOM-IBC_IRIS",
+  "coingecko_id": "cosmos",
+  "coinpaprika_id": "atom-cosmos",
+  "currently_enabled": false,
+  "derivation_path": "m/44'/118'",
+  "explorer_address_url": "#/address/",
+  "explorer_block_url": "block/",
+  "explorer_tx_url": "#/txs/",
+  "explorer_url": "https://irishub.iobscan.io/",
+  "fname": "Cosmos",
+  "is_testnet": false,
+  "livecoinwatch_id": "ATOM",
+  "mm2": 1,
+  "name": "Cosmos",
+  "parent_coin": "IRIS",
+  "protocol": {
+   "protocol_data": {
+    "decimals": 6,
+    "denom": "ibc/27394FB092D2ECCD56123C74F36E4C1F926001CEADA9CA97EA622B25F41E5EB2",
+    "gas_price": 0.5,
+    "platform": "IRIS"
+   },
+   "type": "TENDERMINTTOKEN"
+  },
+  "rpc_urls": [
+   {
+    "url": "https://mainnet-iris-rpc.konsortech.xyz"
+   },
+   {
+    "url": "https://rpc-iris.keplr.app"
+   },
+   {
+    "url": "https://rpc.irishub-2.irisnet.org"
+   }
+  ],
+  "supported": [],
+  "type": "TENDERMINTTOKEN",
+  "wallet_only": false
+ },
+ "BTC": {
+  "active": false,
+  "avg_blocktime": 600,
+  "bech32_hrp": "bc",
+  "binance_id": "BTC",
+  "coin": "BTC",
+  "coingecko_id": "bitcoin",
+  "coinpaprika_id": "btc-bitcoin",
+  "currently_enabled": false,
+  "derivation_path": "m/44'/0'",
+  "electrum": [
+   {
+    "protocol": "TCP",
+    "url": "blackie.c3-soft.com:57001"
+   },
+   {
+    "protocol": "SSL",
+    "url": "blackie.c3-soft.com:57002"
+   },
+   {
+    "protocol": "WSS",
+    "url": "blackie.c3-soft.com:57004"
+   },
+   {
+    "contact": [
+     {
+      "email": "cipi@komodoplatform.com"
+     },
+     {
+      "discord": "cipi#4502"
+     }
+    ],
+    "protocol": "TCP",
+    "url": "btc.electrum1.cipig.net:10000"
+   },
+   {
+    "contact": [
+     {
+      "email": "cipi@komodoplatform.com"
+     },
+     {
+      "discord": "cipi#4502"
+     }
+    ],
+    "protocol": "SSL",
+    "url": "btc.electrum1.cipig.net:20000"
+   },
+   {
+    "contact": [
+     {
+      "email": "cipi@komodoplatform.com"
+     },
+     {
+      "discord": "cipi#4502"
+     }
+    ],
+    "protocol": "WSS",
+    "url": "btc.electrum1.cipig.net:30000"
+   },
+   {
+    "contact": [
+     {
+      "email": "cipi@komodoplatform.com"
+     },
+     {
+      "discord": "cipi#4502"
+     }
+    ],
+    "protocol": "TCP",
+    "url": "btc.electrum2.cipig.net:10000"
+   },
+   {
+    "contact": [
+     {
+      "email": "cipi@komodoplatform.com"
+     },
+     {
+      "discord": "cipi#4502"
+     }
+    ],
+    "protocol": "SSL",
+    "url": "btc.electrum2.cipig.net:20000"
+   },
+   {
+    "contact": [
+     {
+      "email": "cipi@komodoplatform.com"
+     },
+     {
+      "discord": "cipi#4502"
+     }
+    ],
+    "protocol": "WSS",
+    "url": "btc.electrum2.cipig.net:30000"
+   },
+   {
+    "protocol": "SSL",
+    "url": "electrum.coinfroggy.com:50002"
+   }
+  ],
+  "explorer_address_url": "address/",
+  "explorer_block_url": "block/",
+  "explorer_tx_url": "transaction/",
+  "explorer_url": "https://blockchair.com/bitcoin/",
+  "fname": "Bitcoin",
+  "is_testnet": false,
+  "links": {
+   "github": "https://github.com/bitcoin/bitcoin",
+   "homepage": "https://bitcoin.org"
+  },
+  "livecoinwatch_id": "BTC",
+  "mm2": 1,
+  "name": "Bitcoin",
+  "p2shtype": 5,
+  "protocol": {
+   "chain_variant": "BTC",
+   "type": "UTXO"
+  },
+  "pubtype": 0,
+  "required_confirmations": 1,
+  "rpcport": 8332,
+  "segwit": true,
+  "sign_message_prefix": "Bitcoin Signed Message:\n",
+  "supported": [],
+  "trezor_coin": "Bitcoin",
+  "txfee": 0,
+  "type": "UTXO",
+  "wallet_only": false,
+  "wiftype": 128
+ },
+ "BTC-segwit": {
+  "active": false,
+  "address_format": {
+   "format": "segwit"
+  },
+  "avg_blocktime": 600,
+  "bech32_hrp": "bc",
+  "binance_id": "BTC",
+  "coin": "BTC-segwit",
+  "coingecko_id": "bitcoin",
+  "coinpaprika_id": "btc-bitcoin",
+  "currently_enabled": false,
+  "derivation_path": "m/84'/0'",
+  "electrum": [
+   {
+    "protocol": "TCP",
+    "url": "blackie.c3-soft.com:57001"
+   },
+   {
+    "protocol": "SSL",
+    "url": "blackie.c3-soft.com:57002"
+   },
+   {
+    "protocol": "WSS",
+    "url": "blackie.c3-soft.com:57004"
+   },
+   {
+    "contact": [
+     {
+      "email": "cipi@komodoplatform.com"
+     },
+     {
+      "discord": "cipi#4502"
+     }
+    ],
+    "protocol": "TCP",
+    "url": "btc.electrum1.cipig.net:10000"
+   },
+   {
+    "contact": [
+     {
+      "email": "cipi@komodoplatform.com"
+     },
+     {
+      "discord": "cipi#4502"
+     }
+    ],
+    "protocol": "SSL",
+    "url": "btc.electrum1.cipig.net:20000"
+   },
+   {
+    "contact": [
+     {
+      "email": "cipi@komodoplatform.com"
+     },
+     {
+      "discord": "cipi#4502"
+     }
+    ],
+    "protocol": "WSS",
+    "url": "btc.electrum1.cipig.net:30000"
+   },
+   {
+    "contact": [
+     {
+      "email": "cipi@komodoplatform.com"
+     },
+     {
+      "discord": "cipi#4502"
+     }
+    ],
+    "protocol": "TCP",
+    "url": "btc.electrum2.cipig.net:10000"
+   },
+   {
+    "contact": [
+     {
+      "email": "cipi@komodoplatform.com"
+     },
+     {
+      "discord": "cipi#4502"
+     }
+    ],
+    "protocol": "SSL",
+    "url": "btc.electrum2.cipig.net:20000"
+   },
+   {
+    "contact": [
+     {
+      "email": "cipi@komodoplatform.com"
+     },
+     {
+      "discord": "cipi#4502"
+     }
+    ],
+    "protocol": "WSS",
+    "url": "btc.electrum2.cipig.net:30000"
+   },
+   {
+    "protocol": "SSL",
+    "url": "electrum.coinfroggy.com:50002"
+   }
+  ],
+  "explorer_address_url": "address/",
+  "explorer_block_url": "block/",
+  "explorer_tx_url": "transaction/",
+  "explorer_url": "https://blockchair.com/bitcoin/",
+  "fname": "Bitcoin",
+  "is_testnet": false,
+  "links": {
+   "github": "https://github.com/bitcoin/bitcoin",
+   "homepage": "https://bitcoin.org"
+  },
+  "livecoinwatch_id": "BTC",
+  "mm2": 1,
+  "name": "Bitcoin",
+  "orderbook_ticker": "BTC",
+  "p2shtype": 5,
+  "protocol": {
+   "chain_variant": "BTC",
+   "type": "UTXO"
+  },
+  "pubtype": 0,
+  "required_confirmations": 1,
+  "rpcport": 8332,
+  "segwit": true,
+  "sign_message_prefix": "Bitcoin Signed Message:\n",
+  "supported": [],
+  "trezor_coin": "Bitcoin",
+  "txfee": 0,
+  "type": "UTXO",
+  "wallet_only": false,
+  "wiftype": 128
+ },
+ "CRT-QRC20": {
+  "active": false,
+  "avg_blocktime": 32,
+  "coin": "CRT-QRC20",
+  "coingecko_id": "",
+  "coinpaprika_id": "",
+  "contract_address": "0x0f80aa32ba51e0acf171e106a1cfcd1eb9a9c3a5",
+  "currently_enabled": false,
+  "derivation_path": "m/44'/2301'",
+  "dust": 72800,
+  "electrum": [
+   {
+    "contact": [
+     {
+      "email": "cipi@komodoplatform.com"
+     },
+     {
+      "discord": "cipi#4502"
+     }
+    ],
+    "protocol": "TCP",
+    "url": "qtum.electrum1.cipig.net:10050"
+   },
+   {
+    "contact": [
+     {
+      "email": "cipi@komodoplatform.com"
+     },
+     {
+      "discord": "cipi#4502"
+     }
+    ],
+    "protocol": "SSL",
+    "url": "qtum.electrum1.cipig.net:20050"
+   },
+   {
+    "contact": [
+     {
+      "email": "cipi@komodoplatform.com"
+     },
+     {
+      "discord": "cipi#4502"
+     }
+    ],
+    "protocol": "WSS",
+    "url": "qtum.electrum1.cipig.net:30050"
+   },
+   {
+    "contact": [
+     {
+      "email": "cipi@komodoplatform.com"
+     },
+     {
+      "discord": "cipi#4502"
+     }
+    ],
+    "protocol": "TCP",
+    "url": "qtum.electrum2.cipig.net:10050"
+   },
+   {
+    "contact": [
+     {
+      "email": "cipi@komodoplatform.com"
+     },
+     {
+      "discord": "cipi#4502"
+     }
+    ],
+    "protocol": "SSL",
+    "url": "qtum.electrum2.cipig.net:20050"
+   },
+   {
+    "contact": [
+     {
+      "email": "cipi@komodoplatform.com"
+     },
+     {
+      "discord": "cipi#4502"
+     }
+    ],
+    "protocol": "WSS",
+    "url": "qtum.electrum2.cipig.net:30050"
+   },
+   {
+    "protocol": "SSL",
+    "url": "qtumproxy.electrum1.cipig.net:20070"
+   },
+   {
+    "protocol": "SSL",
+    "url": "qtumproxy.electrum2.cipig.net:20070"
+   }
+  ],
+  "explorer_address_url": "address/",
+  "explorer_block_url": "block/",
+  "explorer_tx_url": "tx/",
+  "explorer_url": "https://qtum.info/",
+  "fallback_swap_contract": "0x2f754733acd6d753731c00fee32cb484551cc15d",
+  "fname": "CRT Token",
+  "is_testnet": false,
+  "livecoinwatch_id": "",
+  "mature_confirmations": 2000,
+  "mm2": 1,
+  "name": "CRT Token",
+  "p2shtype": 50,
+  "parent_coin": "QTUM",
+  "protocol": {
+   "chain_variant": "QTUM",
+   "protocol_data": {
+    "contract_address": "0x0f80aa32ba51e0acf171e106a1cfcd1eb9a9c3a5",
+    "platform": "QTUM"
+   },
+   "type": "QRC20"
+  },
+  "pubtype": 58,
+  "required_confirmations": 3,
+  "rpcport": 3889,
+  "segwit": false,
+  "supported": [],
+  "swap_contract_address": "0x2f754733acd6d753731c00fee32cb484551cc15d",
+  "txfee": 400000,
+  "type": "QRC-20",
+  "wallet_only": false,
+  "wiftype": 128
+ },
+ "ETC": {
+  "active": false,
+  "avg_blocktime": 15,
+  "binance_id": "ETC",
+  "chain_id": 61,
+  "coin": "ETC",
+  "coingecko_id": "ethereum-classic",
+  "coinpaprika_id": "etc-ethereum-classic",
+  "currently_enabled": false,
+  "derivation_path": "m/44'/60'",
+  "explorer_address_url": "address/",
+  "explorer_block_url": "block/",
+  "explorer_tx_url": "tx/",
+  "explorer_url": "https://blockscout.com/etc/mainnet/",
+  "fallback_swap_contract": "0x6d9ce4BD298DE38bAfEFD15f5C6f5c95313B1d94",
+  "fname": "Ethereum Classic",
+  "is_testnet": false,
+  "links": {
+   "homepage": "https://ethereumclassic.org"
+  },
+  "livecoinwatch_id": "ETC",
+  "max_eth_tx_type": 2,
+  "mm2": 1,
+  "name": "Ethereum Classic",
+  "nodes": [
+   {
+    "url": "https://api.blockvectra.com/v1/ethereum_classic_mainnet/public"
+   },
+   {
+    "url": "https://rpc.classix.dev"
+   },
+   {
+    "url": "https://rpc.etcmc.xyz"
+   },
+   {
+    "url": "https://rpc.swiftnodes.io/rpc/etc"
+   }
+  ],
+  "protocol": {
+   "protocol_data": {
+    "chain_id": 61
+   },
+   "type": "ETH"
+  },
+  "required_confirmations": 3,
+  "rpcport": 80,
+  "supported": [],
+  "swap_contract_address": "0x6d9ce4BD298DE38bAfEFD15f5C6f5c95313B1d94",
+  "trezor_coin": "Ethereum Classic",
+  "type": "Ethereum Classic",
+  "wallet_only": false
+ },
+ "ETH": {
+  "active": false,
+  "avg_blocktime": 15,
+  "binance_id": "ETH",
+  "chain_id": 1,
+  "coin": "ETH",
+  "coingecko_id": "ethereum",
+  "coinpaprika_id": "eth-ethereum",
+  "currently_enabled": false,
+  "derivation_path": "m/44'/60'",
+  "explorer_address_url": "address/",
+  "explorer_block_url": "block/",
+  "explorer_tx_url": "tx/",
+  "explorer_url": "https://etherscan.io/",
+  "fallback_swap_contract": "0x24ABE4c71FC658C91313b6552cd40cD808b3Ea80",
+  "fname": "Ethereum",
+  "is_testnet": false,
+  "livecoinwatch_id": "ETH",
+  "max_eth_tx_type": 2,
+  "mm2": 1,
+  "name": "Ethereum",
+  "nodes": [
+   {
+    "url": "https://eth.api.pocket.network",
+    "ws_url": "wss://eth.api.pocket.network"
+   },
+   {
+    "url": "https://eth.drpc.org",
+    "ws_url": "wss://eth.drpc.org"
+   },
+   {
+    "url": "https://ethereum-mainnet.rpc.thyme.sh/public"
+   },
+   {
+    "url": "https://ethereum-rpc.publicnode.com",
+    "ws_url": "wss://ethereum-rpc.publicnode.com"
+   },
+   {
+    "url": "https://mainnet.gateway.tenderly.co",
+    "ws_url": "wss://mainnet.gateway.tenderly.co"
+   }
+  ],
+  "protocol": {
+   "protocol_data": {
+    "chain_id": 1
+   },
+   "type": "ETH"
+  },
+  "required_confirmations": 3,
+  "rpcport": 80,
+  "sign_message_prefix": "Ethereum Signed Message:\n",
+  "supported": [],
+  "swap_contract_address": "0x61EEC68Cf64d1b31e41EA713356De2563fB6D3F1",
+  "swap_gas_fee_policy": "Medium",
+  "trezor_coin": "Ethereum",
+  "type": "ERC-20",
+  "wallet_only": false
+ },
+ "ETH-ARB20": {
+  "active": false,
+  "avg_blocktime": 0.25,
+  "binance_id": "ETH",
+  "chain_id": 42161,
+  "coin": "ETH-ARB20",
+  "coingecko_id": "ethereum",
+  "coinpaprika_id": "eth-ethereum",
+  "currently_enabled": false,
+  "derivation_path": "m/44'/60'",
+  "estimate_gas_mult": 1.3,
+  "explorer_address_url": "address/",
+  "explorer_block_url": "block/",
+  "explorer_tx_url": "tx/",
+  "explorer_url": "https://arbiscan.io/",
+  "fallback_swap_contract": "0x9130b257d37a52e52f21054c4da3450c72f595ce",
+  "fname": "Ethereum",
+  "gas_limit": {
+   "eth_send_coins": 50000
+  },
+  "is_testnet": false,
+  "livecoinwatch_id": "ETH",
+  "max_eth_tx_type": 2,
+  "mm2": 1,
+  "name": "Ethereum",
+  "nodes": [
+   {
+    "url": "https://arb1.arbitrum.io/rpc"
+   },
+   {
+    "url": "https://arbitrum-one-rpc.publicnode.com",
+    "ws_url": "wss://arbitrum-one-rpc.publicnode.com"
+   },
+   {
+    "url": "https://arbitrum.drpc.org",
+    "ws_url": "wss://arbitrum.drpc.org"
+   },
+   {
+    "url": "https://public-arb-mainnet.fastnode.io"
+   },
+   {
+    "url": "https://rpc-arbitrum.blockmachine.io",
+    "ws_url": "wss://rpc-arbitrum.blockmachine.io"
+   }
+  ],
+  "protocol": {
+   "protocol_data": {
+    "chain_id": 42161
+   },
+   "type": "ETH"
+  },
+  "required_confirmations": 10,
+  "rpcport": 80,
+  "supported": [],
+  "swap_contract_address": "0x9130b257d37a52e52f21054c4da3450c72f595ce",
+  "swap_gas_fee_policy": "Medium",
+  "type": "Arbitrum",
+  "wallet_only": false
+ },
+ "ETH-PLG20": {
+  "active": false,
+  "avg_blocktime": 1.8,
+  "binance_id": "ETH",
+  "chain_id": 137,
+  "coin": "ETH-PLG20",
+  "coingecko_id": "ethereum",
+  "coinpaprika_id": "eth-ethereum",
+  "contract_address": "0x7ceB23fD6bC0adD59E62ac25578270cFf1b9f619",
+  "currently_enabled": false,
+  "decimals": 18,
+  "derivation_path": "m/44'/60'",
+  "explorer_address_url": "address/",
+  "explorer_block_url": "block/",
+  "explorer_tx_url": "tx/",
+  "explorer_url": "https://polygonscan.com/",
+  "fallback_swap_contract": "0x9130b257D37A52E52F21054c4DA3450c72f595CE",
+  "fname": "Ethereum",
+  "is_testnet": false,
+  "livecoinwatch_id": "ETH",
+  "mm2": 1,
+  "name": "Ethereum",
+  "nodes": [
+   {
+    "url": "https://poly.api.pocket.network",
+    "ws_url": "wss://poly.api.pocket.network"
+   },
+   {
+    "url": "https://polygon-bor-rpc.publicnode.com",
+    "ws_url": "wss://polygon-bor-rpc.publicnode.com"
+   },
+   {
+    "url": "https://polygon.drpc.org",
+    "ws_url": "wss://polygon.drpc.org"
+   },
+   {
+    "url": "https://polygon.gateway.tenderly.co",
+    "ws_url": "wss://polygon.gateway.tenderly.co"
+   },
+   {
+    "url": "https://rpc-mainnet.matic.quiknode.pro"
+   }
+  ],
+  "parent_coin": "POL",
+  "protocol": {
+   "protocol_data": {
+    "contract_address": "0x7ceB23fD6bC0adD59E62ac25578270cFf1b9f619",
+    "platform": "POL"
+   },
+   "type": "ERC20"
+  },
+  "required_confirmations": 20,
+  "rpcport": 80,
+  "supported": [],
+  "swap_contract_address": "0x9130b257D37A52E52F21054c4DA3450c72f595CE",
+  "type": "Polygon",
+  "wallet_only": false
+ },
+ "IRIS": {
+  "active": false,
+  "avg_blocktime": 7,
+  "chain_id": 6688,
+  "coin": "IRIS",
+  "coingecko_id": "iris-network",
+  "coinpaprika_id": "iris-irisnet",
+  "currently_enabled": false,
+  "derivation_path": "m/44'/118'",
+  "explorer_address_url": "#/address/",
+  "explorer_block_url": "block/",
+  "explorer_tx_url": "#/txs/",
+  "explorer_url": "https://irishub.iobscan.io/",
+  "fname": "IRISnet",
+  "is_testnet": false,
+  "livecoinwatch_id": "IRIS",
+  "mm2": 1,
+  "name": "IRISnet",
+  "protocol": {
+   "protocol_data": {
+    "account_prefix": "iaa",
+    "chain_id": "irishub-2",
+    "chain_registry_name": "irishub",
+    "decimals": 6,
+    "denom": "uiris",
+    "gas_price": 0.5,
+    "ibc_channels": {
+     "cosmos": 0,
+     "osmo": 3
+    }
+   },
+   "type": "TENDERMINT"
+  },
+  "rpc_urls": [
+   {
+    "url": "https://rpc-iris.keplr.app"
+   },
+   {
+    "url": "https://rpc.irishub-2.irisnet.org"
+   }
+  ],
+  "supported": [],
+  "type": "TENDERMINT",
+  "wallet_only": false
+ },
+ "NFT_ETH": {
+  "active": false,
+  "avg_blocktime": 15,
+  "chain_id": 1,
+  "coin": "NFT_ETH",
+  "coingecko_id": "",
+  "coinpaprika_id": "",
+  "currently_enabled": false,
+  "derivation_path": "m/44'/60'",
+  "explorer_address_url": "address/",
+  "explorer_block_url": "block/",
+  "explorer_tx_url": "tx/",
+  "explorer_url": "https://etherscan.io/",
+  "fallback_swap_contract": "0x24ABE4c71FC658C91313b6552cd40cD808b3Ea80",
+  "fname": "Ethereum",
+  "is_testnet": false,
+  "livecoinwatch_id": "",
+  "mm2": 1,
+  "name": "Ethereum",
+  "nodes": [
+   {
+    "url": "https://eth.api.pocket.network",
+    "ws_url": "wss://eth.api.pocket.network"
+   },
+   {
+    "url": "https://eth.drpc.org",
+    "ws_url": "wss://eth.drpc.org"
+   },
+   {
+    "url": "https://ethereum-mainnet.rpc.thyme.sh/public"
+   },
+   {
+    "url": "https://ethereum-rpc.publicnode.com",
+    "ws_url": "wss://ethereum-rpc.publicnode.com"
+   },
+   {
+    "url": "https://mainnet.gateway.tenderly.co",
+    "ws_url": "wss://mainnet.gateway.tenderly.co"
+   }
+  ],
+  "parent_coin": "ETH",
+  "protocol": {
+   "protocol_data": {
+    "platform": "ETH"
+   },
+   "type": "NFT"
+  },
+  "required_confirmations": 3,
+  "rpcport": 80,
+  "sign_message_prefix": "Ethereum Signed Message:\n",
+  "supported": [],
+  "swap_contract_address": "0x61EEC68Cf64d1b31e41EA713356De2563fB6D3F1",
+  "type": "ERC-20",
+  "wallet_only": false
+ },
+ "POL": {
+  "active": false,
+  "avg_blocktime": 1.8,
+  "binance_id": "POL",
+  "chain_id": 137,
+  "coin": "POL",
+  "coingecko_id": "polygon-ecosystem-token",
+  "coinpaprika_id": "pol-polygon-ecosystem-token",
+  "currently_enabled": false,
+  "derivation_path": "m/44'/60'",
+  "explorer_address_url": "address/",
+  "explorer_block_url": "block/",
+  "explorer_tx_url": "tx/",
+  "explorer_url": "https://polygonscan.com/",
+  "fallback_swap_contract": "0x9130b257D37A52E52F21054c4DA3450c72f595CE",
+  "fname": "Polygon",
+  "is_testnet": false,
+  "links": {
+   "homepage": "https://polygon.technology/"
+  },
+  "livecoinwatch_id": "POL",
+  "max_eth_tx_type": 2,
+  "mm2": 1,
+  "name": "Polygon",
+  "nodes": [
+   {
+    "url": "https://poly.api.pocket.network",
+    "ws_url": "wss://poly.api.pocket.network"
+   },
+   {
+    "url": "https://polygon-bor-rpc.publicnode.com",
+    "ws_url": "wss://polygon-bor-rpc.publicnode.com"
+   },
+   {
+    "url": "https://polygon.drpc.org",
+    "ws_url": "wss://polygon.drpc.org"
+   },
+   {
+    "url": "https://polygon.gateway.tenderly.co",
+    "ws_url": "wss://polygon.gateway.tenderly.co"
+   },
+   {
+    "url": "https://rpc-mainnet.matic.quiknode.pro"
+   }
+  ],
+  "protocol": {
+   "protocol_data": {
+    "chain_id": 137
+   },
+   "type": "ETH"
+  },
+  "required_confirmations": 20,
+  "rpcport": 80,
+  "supported": [],
+  "swap_contract_address": "0x9130b257D37A52E52F21054c4DA3450c72f595CE",
+  "swap_gas_fee_policy": "Medium",
+  "trezor_coin": "Polygon",
+  "type": "Polygon",
+  "wallet_only": false
+ },
+ "QTUM": {
+  "active": false,
+  "avg_blocktime": 32,
+  "bech32_hrp": "qc",
+  "binance_id": "QTUM",
+  "coin": "QTUM",
+  "coingecko_id": "qtum",
+  "coinpaprika_id": "qtum-qtum",
+  "currently_enabled": false,
+  "derivation_path": "m/44'/2301'",
+  "dust": 72800,
+  "electrum": [
+   {
+    "contact": [
+     {
+      "email": "cipi@komodoplatform.com"
+     },
+     {
+      "discord": "cipi#4502"
+     }
+    ],
+    "protocol": "TCP",
+    "url": "qtum.electrum1.cipig.net:10050"
+   },
+   {
+    "contact": [
+     {
+      "email": "cipi@komodoplatform.com"
+     },
+     {
+      "discord": "cipi#4502"
+     }
+    ],
+    "protocol": "SSL",
+    "url": "qtum.electrum1.cipig.net:20050"
+   },
+   {
+    "contact": [
+     {
+      "email": "cipi@komodoplatform.com"
+     },
+     {
+      "discord": "cipi#4502"
+     }
+    ],
+    "protocol": "WSS",
+    "url": "qtum.electrum1.cipig.net:30050"
+   },
+   {
+    "contact": [
+     {
+      "email": "cipi@komodoplatform.com"
+     },
+     {
+      "discord": "cipi#4502"
+     }
+    ],
+    "protocol": "TCP",
+    "url": "qtum.electrum2.cipig.net:10050"
+   },
+   {
+    "contact": [
+     {
+      "email": "cipi@komodoplatform.com"
+     },
+     {
+      "discord": "cipi#4502"
+     }
+    ],
+    "protocol": "SSL",
+    "url": "qtum.electrum2.cipig.net:20050"
+   },
+   {
+    "contact": [
+     {
+      "email": "cipi@komodoplatform.com"
+     },
+     {
+      "discord": "cipi#4502"
+     }
+    ],
+    "protocol": "WSS",
+    "url": "qtum.electrum2.cipig.net:30050"
+   },
+   {
+    "protocol": "SSL",
+    "url": "qtumproxy.electrum1.cipig.net:20070"
+   },
+   {
+    "protocol": "SSL",
+    "url": "qtumproxy.electrum2.cipig.net:20070"
+   }
+  ],
+  "explorer_address_url": "address/",
+  "explorer_block_url": "block/",
+  "explorer_tx_url": "tx/",
+  "explorer_url": "https://qtum.info/",
+  "fallback_swap_contract": "0x2f754733acd6d753731c00fee32cb484551cc15d",
+  "fname": "Qtum",
+  "is_testnet": false,
+  "links": {
+   "github": "https://github.com/qtumproject/qtum",
+   "homepage": "https://qtum.org"
+  },
+  "livecoinwatch_id": "QTUM",
+  "mature_confirmations": 2000,
+  "mm2": 1,
+  "name": "Qtum",
+  "p2shtype": 50,
+  "protocol": {
+   "chain_variant": "QTUM",
+   "type": "QTUM"
+  },
+  "pubtype": 58,
+  "required_confirmations": 3,
+  "rpcport": 3889,
+  "segwit": true,
+  "sign_message_prefix": "Qtum Signed Message:\n",
+  "supported": [],
+  "swap_contract_address": "0x2f754733acd6d753731c00fee32cb484551cc15d",
+  "trezor_coin": "Qtum",
+  "txfee": 400000,
+  "type": "QRC-20",
+  "wallet_only": false,
+  "wiftype": 128
+ },
+ "SEPOLIAETH": {
+  "active": false,
+  "avg_blocktime": 15,
+  "chain_id": 11155111,
+  "coin": "SEPOLIAETH",
+  "coingecko_id": "",
+  "coinpaprika_id": "",
+  "currently_enabled": false,
+  "delisted": true,
+  "derivation_path": "m/44'/60'",
+  "explorer_address_url": "",
+  "explorer_tx_url": "",
+  "explorer_url": "",
+  "fname": "Sepolia",
+  "is_testnet": false,
+  "livecoinwatch_id": "",
+  "mm2": 1,
+  "name": "Sepolia",
+  "protocol": {
+   "protocol_data": {
+    "chain_id": 11155111
+   },
+   "type": "ETH"
+  },
+  "required_confirmations": 3,
+  "rpcport": 80,
+  "sign_message_prefix": "Sepolia Signed Message:\n",
+  "supported": [],
+  "trezor_coin": "Sepolia",
+  "type": "ETH",
+  "wallet_only": false
+ },
+ "SOL": {
+  "active": false,
+  "avg_blocktime": 0.4,
+  "binance_id": "SOL",
+  "coin": "SOL",
+  "coingecko_id": "solana",
+  "coinpaprika_id": "sol-solana",
+  "currently_enabled": false,
+  "decimals": 9,
+  "derivation_path": "m/44'/501'",
+  "explorer_address_url": "address/",
+  "explorer_block_url": "block/",
+  "explorer_tx_url": "tx/",
+  "explorer_url": "https://explorer.solana.com/",
+  "fname": "Solana",
+  "is_testnet": false,
+  "livecoinwatch_id": "SOL",
+  "mm2": 1,
+  "name": "Solana",
+  "nodes": [
+   {
+    "url": "https://api.mainnet-beta.solana.com"
+   },
+   {
+    "url": "https://solana-rpc.publicnode.com"
+   }
+  ],
+  "protocol": {
+   "protocol_data": {},
+   "type": "SOLANA"
+  },
+  "required_confirmations": 1,
+  "supported": [],
+  "type": "SOLANA",
+  "wallet_only": true
+ },
+ "TRX": {
+  "active": false,
+  "avg_blocktime": 0.45,
+  "binance_id": "TRX",
+  "coin": "TRX",
+  "coingecko_id": "",
+  "coinpaprika_id": "",
+  "currently_enabled": false,
+  "decimals": 6,
+  "derivation_path": "m/44'/195'",
+  "explorer_address_url": "#/address/",
+  "explorer_block_url": "#/block/",
+  "explorer_tx_url": "#/transaction/",
+  "explorer_url": "https://tronscan.org/",
+  "fname": "TRON",
+  "is_testnet": false,
+  "livecoinwatch_id": "TRX",
+  "mm2": 1,
+  "name": "TRON",
+  "nodes": [
+   {
+    "url": "https://api.trongrid.io"
+   },
+   {
+    "url": "https://tron-rpc.publicnode.com"
+   }
+  ],
+  "protocol": {
+   "protocol_data": {
+    "network": "Mainnet"
+   },
+   "type": "TRX"
+  },
+  "required_confirmations": 1,
+  "supported": [],
+  "type": "TRX",
+  "wallet_only": true
+ },
+ "USDC-SOL": {
+  "active": false,
+  "avg_blocktime": 0.4,
+  "coin": "USDC-SOL",
+  "coingecko_id": "usd-coin",
+  "coinpaprika_id": "usdc-usd-coin",
+  "currently_enabled": false,
+  "decimals": 6,
+  "derivation_path": "m/44'/501'",
+  "explorer_address_url": "address/",
+  "explorer_block_url": "block/",
+  "explorer_tx_url": "tx/",
+  "explorer_url": "https://explorer.solana.com/",
+  "fname": "USD Coin (Solana)",
+  "is_testnet": false,
+  "livecoinwatch_id": "USDC",
+  "mm2": 1,
+  "name": "USD Coin (Solana)",
+  "nodes": [
+   {
+    "url": "https://api.mainnet-beta.solana.com"
+   },
+   {
+    "url": "https://solana-rpc.publicnode.com"
+   }
+  ],
+  "parent_coin": "SOL",
+  "protocol": {
+   "protocol_data": {
+    "decimals": 6,
+    "mint_address": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "platform": "SOL",
+    "program_id": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+   },
+   "type": "SOLANATOKEN"
+  },
+  "required_confirmations": 1,
+  "supported": [],
+  "type": "SOLANATOKEN",
+  "wallet_only": true
+ },
+ "USDT-ERC20": {
+  "active": false,
+  "avg_blocktime": 15,
+  "chain_id": 1,
+  "coin": "USDT-ERC20",
+  "coingecko_id": "tether",
+  "coinpaprika_id": "usdt-tether",
+  "contract_address": "0xdAC17F958D2ee523a2206206994597C13D831ec7",
+  "currently_enabled": false,
+  "derivation_path": "m/44'/60'",
+  "explorer_address_url": "address/",
+  "explorer_block_url": "block/",
+  "explorer_tx_url": "tx/",
+  "explorer_url": "https://etherscan.io/",
+  "fallback_swap_contract": "0x24ABE4c71FC658C91313b6552cd40cD808b3Ea80",
+  "fname": "Tether",
+  "is_testnet": false,
+  "links": {
+   "homepage": "https://tether.to"
+  },
+  "livecoinwatch_id": "USDT",
+  "mm2": 1,
+  "name": "Tether",
+  "nodes": [
+   {
+    "url": "https://eth.api.pocket.network",
+    "ws_url": "wss://eth.api.pocket.network"
+   },
+   {
+    "url": "https://eth.drpc.org",
+    "ws_url": "wss://eth.drpc.org"
+   },
+   {
+    "url": "https://ethereum-mainnet.rpc.thyme.sh/public"
+   },
+   {
+    "url": "https://ethereum-rpc.publicnode.com",
+    "ws_url": "wss://ethereum-rpc.publicnode.com"
+   },
+   {
+    "url": "https://mainnet.gateway.tenderly.co",
+    "ws_url": "wss://mainnet.gateway.tenderly.co"
+   }
+  ],
+  "parent_coin": "ETH",
+  "protocol": {
+   "protocol_data": {
+    "contract_address": "0xdAC17F958D2ee523a2206206994597C13D831ec7",
+    "platform": "ETH"
+   },
+   "type": "ERC20"
+  },
+  "required_confirmations": 3,
+  "rpcport": 80,
+  "supported": [],
+  "swap_contract_address": "0x61EEC68Cf64d1b31e41EA713356De2563fB6D3F1",
+  "trezor_coin": "USD Tether (erc20)",
+  "type": "ERC-20",
+  "wallet_only": false
+ },
+ "USDT-TRC20": {
+  "active": false,
+  "coin": "USDT-TRC20",
+  "coingecko_id": "",
+  "coinpaprika_id": "",
+  "contract_address": "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t",
+  "currently_enabled": false,
+  "decimals": 6,
+  "derivation_path": "m/44'/195'",
+  "explorer_address_url": "#/address/",
+  "explorer_block_url": "#/block/",
+  "explorer_tx_url": "#/transaction/",
+  "explorer_url": "https://tronscan.org/",
+  "fname": "Tether",
+  "is_testnet": false,
+  "livecoinwatch_id": "USDT",
+  "mm2": 1,
+  "name": "Tether",
+  "nodes": [
+   {
+    "url": "https://api.trongrid.io"
+   },
+   {
+    "url": "https://tron-rpc.publicnode.com"
+   }
+  ],
+  "parent_coin": "TRX",
+  "protocol": {
+   "protocol_data": {
+    "contract_address": "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t",
+    "platform": "TRX"
+   },
+   "type": "TRC20"
+  },
+  "supported": [],
+  "type": "TRC-20",
+  "wallet_only": true
+ },
+ "XAUT-PLG20": {
+  "active": false,
+  "avg_blocktime": 1.8,
+  "chain_id": 137,
+  "coin": "XAUT-PLG20",
+  "coingecko_id": "tether-gold",
+  "coinpaprika_id": "xaut-tether-gold",
+  "contract_address": "0xF1815bd50389c46847f0Bda824eC8da914045D14",
+  "currently_enabled": false,
+  "decimals": 6,
+  "derivation_path": "m/44'/60'",
+  "explorer_address_url": "address/",
+  "explorer_block_url": "block/",
+  "explorer_tx_url": "tx/",
+  "explorer_url": "https://polygonscan.com/",
+  "fallback_swap_contract": "0x9130b257D37A52E52F21054c4DA3450c72f595CE",
+  "fname": "Tether Gold",
+  "is_testnet": false,
+  "livecoinwatch_id": "XAUT",
+  "mm2": 1,
+  "name": "Tether Gold",
+  "nodes": [
+   {
+    "url": "https://poly.api.pocket.network",
+    "ws_url": "wss://poly.api.pocket.network"
+   },
+   {
+    "url": "https://polygon-bor-rpc.publicnode.com",
+    "ws_url": "wss://polygon-bor-rpc.publicnode.com"
+   },
+   {
+    "url": "https://polygon.drpc.org",
+    "ws_url": "wss://polygon.drpc.org"
+   },
+   {
+    "url": "https://polygon.gateway.tenderly.co",
+    "ws_url": "wss://polygon.gateway.tenderly.co"
+   },
+   {
+    "url": "https://rpc-mainnet.matic.quiknode.pro"
+   }
+  ],
+  "parent_coin": "POL",
+  "protocol": {
+   "protocol_data": {
+    "contract_address": "0xF1815bd50389c46847f0Bda824eC8da914045D14",
+    "platform": "POL"
+   },
+   "type": "ERC20"
+  },
+  "required_confirmations": 20,
+  "rpcport": 80,
+  "supported": [],
+  "swap_contract_address": "0x9130b257D37A52E52F21054c4DA3450c72f595CE",
+  "type": "Polygon",
+  "wallet_only": false
+ },
+ "vARRR": {
+  "coin": "vARRR",
+  "type": "Smart Chain",
+  "name": "vARRR",
+  "coinpaprika_id": "arrr-pirate",
+  "coingecko_id": "pirate-chain",
+  "livecoinwatch_id": "ARRR",
+  "explorer_url": "https://varrrexplorer.piratechain.com/",
+  "explorer_tx_url": "tx/",
+  "explorer_address_url": "address/",
+  "supported": [],
+  "active": false,
+  "is_testnet": false,
+  "currently_enabled": false,
+  "wallet_only": false,
+  "sign_message_prefix": "Komodo Signed Message:\n",
+  "asset": "vARRR",
+  "fname": "vARRR",
+  "is_privacy_coin": true,
+  "rpcport": 20778,
+  "pubtype": 60,
+  "p2shtype": 85,
+  "wiftype": 188,
+  "txversion": 4,
+  "overwintered": 1,
+  "mm2": 1,
+  "required_confirmations": 6,
+  "avg_blocktime": 60,
+  "protocol": {
+   "type": "UTXO"
+  },
+  "derivation_path": "m/44'/141'",
+  "trezor_coin": "Komodo",
+  "electrum": [
+   {
+    "url": "varrr.electrum1.cipig.net:10009",
+    "contact": [
+     {
+      "email": "cipi@komodoplatform.com"
+     },
+     {
+      "discord": "cipi#4502"
+     }
+    ],
+    "protocol": "TCP"
+   },
+   {
+    "url": "varrr.electrum1.cipig.net:20009",
+    "protocol": "SSL",
+    "contact": [
+     {
+      "email": "cipi@komodoplatform.com"
+     },
+     {
+      "discord": "cipi#4502"
+     }
+    ]
+   },
+   {
+    "url": "varrr.electrum1.cipig.net:30009",
+    "protocol": "WSS",
+    "contact": [
+     {
+      "email": "cipi@komodoplatform.com"
+     },
+     {
+      "discord": "cipi#4502"
+     }
+    ]
+   },
+   {
+    "url": "varrr.electrum2.cipig.net:10009",
+    "contact": [
+     {
+      "email": "cipi@komodoplatform.com"
+     },
+     {
+      "discord": "cipi#4502"
+     }
+    ],
+    "protocol": "TCP"
+   },
+   {
+    "url": "varrr.electrum2.cipig.net:20009",
+    "protocol": "SSL",
+    "contact": [
+     {
+      "email": "cipi@komodoplatform.com"
+     },
+     {
+      "discord": "cipi#4502"
+     }
+    ]
+   },
+   {
+    "url": "varrr.electrum2.cipig.net:30009",
+    "protocol": "WSS",
+    "contact": [
+     {
+      "email": "cipi@komodoplatform.com"
+     },
+     {
+      "discord": "cipi#4502"
+     }
+    ]
+   }
+  ],
+  "explorer_block_url": "block/"
+ }
+}
