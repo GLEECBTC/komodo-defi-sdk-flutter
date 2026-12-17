@@ -18,7 +18,8 @@ runs:
             raise SystemExit('.fvmrc must pin a stable Flutter release')
         print(f'version={version}')
         PY
-    - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+    # v2.24.0 unpacks the SDK with tar.exe where the Windows image has no unzip.
+    - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
       with:
         channel: stable
         flutter-version: ${{ steps.version.outputs.version }}
