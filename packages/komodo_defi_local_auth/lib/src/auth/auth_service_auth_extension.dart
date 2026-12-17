@@ -1,14 +1,16 @@
 part of 'auth_service.dart';
 
 extension KdfAuthServiceAuthExtension on KdfAuthService {
+  /// Signs in to the engine that [config] starts. The caller has already
+  /// stopped the previous one with [_stopForAuthenticatedStart].
   Future<KdfUser> _authenticateUser(KdfStartupConfig config) async {
-    _logger.info('_authenticateUser: Restarting KDF for omitted');
-    final restartStopwatch = Stopwatch()..start();
-    await _restartKdf(config);
-    restartStopwatch.stop();
+    _logger.info('_authenticateUser: Starting KDF for omitted');
+    final startStopwatch = Stopwatch()..start();
+    await _startAuthenticatedKdf(config);
+    startStopwatch.stop();
     _logger.info(
       '_authenticateUser: auth start + readiness verify completed in '
-      '${restartStopwatch.elapsedMilliseconds}ms',
+      '${startStopwatch.elapsedMilliseconds}ms',
     );
     final status = await _kdfFramework.kdfMainStatus();
     if (status != MainStatus.rpcIsUp) {
@@ -75,7 +77,8 @@ extension KdfAuthServiceAuthExtension on KdfAuthService {
   }) async {
     _logger.info('_registerNewUser: Restarting KDF for omitted');
     final restartStopwatch = Stopwatch()..start();
-    await _restartKdf(config);
+    await _stopForAuthenticatedStart();
+    await _startAuthenticatedKdf(config);
     restartStopwatch.stop();
     _logger.info(
       '_registerNewUser: auth start + readiness verify completed in '
