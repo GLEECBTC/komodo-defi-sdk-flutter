@@ -37,6 +37,7 @@ class KomodoDefiSdkConfig {
     this.lifiProxyUrl,
     this.lifiIntegrator,
     this.desktopDataDirectory,
+    this.refreshSeedNodesInBackground = false,
   });
 
   /// Set of asset IDs that should be enabled by default
@@ -140,6 +141,20 @@ class KomodoDefiSdkConfig {
   /// `Documents/.kdf`, which Windows often backs up to OneDrive.
   final KdfDesktopDataDirectory? desktopDataDirectory;
 
+  /// Whether an engine this SDK starts itself takes the bundled seed-node
+  /// list, or the last one fetched, instead of waiting for the remote list.
+  ///
+  /// Off by default: every start waits for the remote list, for up to its
+  /// timeout, and falls back to the bundled list. When on, the remote list
+  /// refreshes in the background, one request at a time, for the next start;
+  /// a start waits for it only when the bundled list is missing or broken.
+  /// Starts are faster, but a start can use an older peer list than the
+  /// remote one until the next start.
+  ///
+  /// Applies only to an engine the SDK starts: no host config, or a local
+  /// one. A remote engine keeps its own peers.
+  final bool refreshSeedNodesInBackground;
+
   KomodoDefiSdkConfig copyWith({
     Set<String>? defaultAssets,
     bool? preActivateDefaultAssets,
@@ -165,6 +180,7 @@ class KomodoDefiSdkConfig {
     LifiIntegratorConfig? lifiIntegrator,
     bool clearLifiIntegrator = false,
     KdfDesktopDataDirectory? desktopDataDirectory,
+    bool? refreshSeedNodesInBackground,
   }) {
     return KomodoDefiSdkConfig(
       defaultAssets: defaultAssets ?? this.defaultAssets,
@@ -204,6 +220,8 @@ class KomodoDefiSdkConfig {
           ? null
           : lifiIntegrator ?? this.lifiIntegrator,
       desktopDataDirectory: desktopDataDirectory ?? this.desktopDataDirectory,
+      refreshSeedNodesInBackground:
+          refreshSeedNodesInBackground ?? this.refreshSeedNodesInBackground,
     );
   }
 }

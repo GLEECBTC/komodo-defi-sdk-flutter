@@ -28,6 +28,7 @@ import 'package:komodo_defi_sdk/src/withdrawals/solana_withdrawal_journal.dart';
 import 'package:komodo_defi_sdk/src/withdrawals/withdrawal_manager.dart';
 import 'package:komodo_defi_types/komodo_defi_type_utils.dart';
 import 'package:komodo_defi_types/komodo_defi_types.dart';
+import 'package:meta/meta.dart' show visibleForTesting;
 
 var _activationConfigHiveInitialized = false;
 
@@ -112,6 +113,19 @@ Future<void> _ensureActivationConfigHiveInitialized() async {
   _activationConfigHiveInitialized = true;
 }
 
+/// Where each engine start that auth makes gets its seed nodes.
+///
+/// [KomodoDefiSdkConfig.refreshSeedNodesInBackground] applies only to an
+/// engine the SDK starts itself, on a [LocalConfig]. Each call makes a new
+/// [StartupSeedNodes], so SDK instances never share peer state.
+@visibleForTesting
+SeedNodeLoader seedNodeLoaderFor(
+  KomodoDefiSdkConfig config,
+  IKdfHostConfig hostConfig,
+) => config.refreshSeedNodesInBackground && hostConfig is LocalConfig
+    ? StartupSeedNodes().load
+    : SeedNodeService.fetchSeedNodes;
+
 /// Bootstrap the SDK's dependencies
 Future<void> bootstrap({
   required IKdfHostConfig? hostConfig,
@@ -182,10 +196,12 @@ Future<void> bootstrap({
   // Auth and storage dependencies
   container.registerSingletonAsync<KomodoDefiLocalAuth>(() async {
     final framework = await container.getAsync<KomodoDefiFramework>();
+    final authHostConfig =
+        hostConfig ?? LocalConfig(https: false, rpcPassword: rpcPassword);
     final auth = KomodoDefiLocalAuth(
       kdf: framework,
-      hostConfig:
-          hostConfig ?? LocalConfig(https: false, rpcPassword: rpcPassword),
+      hostConfig: authHostConfig,
+      loadSeedNodes: seedNodeLoaderFor(config, authHostConfig),
       lifiProxyUrl: config.lifiProxyUrl,
       lifiIntegrator: config.lifiIntegrator,
       desktopDataDirectory: config.desktopDataDirectory,

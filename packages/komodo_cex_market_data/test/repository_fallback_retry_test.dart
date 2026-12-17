@@ -177,5 +177,32 @@ void main() {
       expect(await lookUp(manager), Decimal.one);
       expect(calls.map((call) => call.$1), [primary, fallback]);
     });
+
+    test('do not put the repository into backoff', () async {
+      final manager = _Manager([primary, fallback]);
+      answer(
+        primary,
+        () async => throw UnsupportedError('BTC is not in this response'),
+      );
+      answer(fallback, () async => Decimal.one);
+      for (var i = 0; i < 3; i++) {
+        expect(await lookUp(manager), Decimal.one);
+      }
+
+      answer(primary, () async => Decimal.fromInt(2));
+      expect(await lookUp(manager), Decimal.fromInt(2));
+    });
+
+    test('unlike failures, which do after three in a row', () async {
+      final manager = _Manager([primary, fallback]);
+      answer(primary, () async => throw Exception('Connection reset'));
+      answer(fallback, () async => Decimal.one);
+      for (var i = 0; i < 3; i++) {
+        expect(await lookUp(manager), Decimal.one);
+      }
+
+      answer(primary, () async => Decimal.fromInt(2));
+      expect(await lookUp(manager), Decimal.one);
+    });
   });
 }

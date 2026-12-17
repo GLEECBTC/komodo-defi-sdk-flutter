@@ -595,49 +595,23 @@ void main() {
             subClass: CoinSubClass.utxo,
           );
 
-          // Mock the market data response
+          // Mock the price response
           when(
-            () => mockProvider.fetchCoinMarketData(
-              ids: any(named: 'ids'),
-              vsCurrency: any(named: 'vsCurrency'),
+            () => mockProvider.fetchCoinPrices(
+              any(),
+              vsCurrencies: any(named: 'vsCurrencies'),
             ),
-          ).thenAnswer(
-            (_) async => [
-              CoinMarketData(
-                id: 'bitcoin',
-                symbol: 'btc',
-                name: 'Bitcoin',
-                currentPrice: Decimal.fromInt(50000),
-                marketCap: Decimal.fromInt(1000000000),
-                marketCapRank: Decimal.fromInt(1),
-                fullyDilutedValuation: Decimal.fromInt(1050000000),
-                totalVolume: Decimal.fromInt(25000000),
-                high24h: Decimal.fromInt(52000),
-                low24h: Decimal.fromInt(48000),
-                priceChange24h: Decimal.fromInt(1000),
-                priceChangePercentage24h: Decimal.fromInt(2),
-                marketCapChange24h: Decimal.fromInt(50000000),
-                marketCapChangePercentage24h: Decimal.fromInt(5),
-                circulatingSupply: Decimal.fromInt(19000000),
-                totalSupply: Decimal.fromInt(21000000),
-                maxSupply: Decimal.fromInt(21000000),
-                ath: Decimal.fromInt(69000),
-                athChangePercentage: Decimal.parse('-27.5'),
-                athDate: DateTime.parse('2021-11-10T14:24:11.849Z'),
-                atl: Decimal.parse('67.81'),
-                atlChangePercentage: Decimal.parse('73662.1'),
-                atlDate: DateTime.parse('2013-07-06T00:00:00.000Z'),
-                lastUpdated: DateTime.now(),
-              ),
-            ],
-          );
+          ).thenAnswer((_) async => {'bitcoin': _bitcoinPrice()});
 
           // Call method with USDT - should use USD as vs_currency, not USDT
           await repository.getCoin24hrPriceChange(assetId);
 
           // Verify that USD was used, not USDT
           verify(
-            () => mockProvider.fetchCoinMarketData(ids: ['bitcoin']),
+            () => mockProvider.fetchCoinPrices(
+              ['bitcoin'],
+              vsCurrencies: ['usd'],
+            ),
           ).called(1);
         },
       );
@@ -667,49 +641,23 @@ void main() {
             subClass: CoinSubClass.utxo,
           );
 
-          // Mock the market data response
+          // Mock the price response
           when(
-            () => mockProvider.fetchCoinMarketData(
-              ids: any(named: 'ids'),
-              vsCurrency: any(named: 'vsCurrency'),
+            () => mockProvider.fetchCoinPrices(
+              any(),
+              vsCurrencies: any(named: 'vsCurrencies'),
             ),
-          ).thenAnswer(
-            (_) async => [
-              CoinMarketData(
-                id: 'bitcoin',
-                symbol: 'btc',
-                name: 'Bitcoin',
-                currentPrice: Decimal.fromInt(50000),
-                marketCap: Decimal.fromInt(1000000000),
-                marketCapRank: Decimal.fromInt(1),
-                fullyDilutedValuation: Decimal.fromInt(1050000000),
-                totalVolume: Decimal.fromInt(25000000),
-                high24h: Decimal.fromInt(52000),
-                low24h: Decimal.fromInt(48000),
-                priceChange24h: Decimal.fromInt(1000),
-                priceChangePercentage24h: Decimal.fromInt(2),
-                marketCapChange24h: Decimal.fromInt(50000000),
-                marketCapChangePercentage24h: Decimal.fromInt(5),
-                circulatingSupply: Decimal.fromInt(19000000),
-                totalSupply: Decimal.fromInt(21000000),
-                maxSupply: Decimal.fromInt(21000000),
-                ath: Decimal.fromInt(69000),
-                athChangePercentage: Decimal.parse('-27.5'),
-                athDate: DateTime.parse('2021-11-10T14:24:11.849Z'),
-                atl: Decimal.parse('67.81'),
-                atlChangePercentage: Decimal.parse('73662.1'),
-                atlDate: DateTime.parse('2013-07-06T00:00:00.000Z'),
-                lastUpdated: DateTime.now(),
-              ),
-            ],
-          );
+          ).thenAnswer((_) async => {'bitcoin': _bitcoinPrice()});
 
           // Call method with USDT - should fall back to USD (final fallback), not USDT
           await repository.getCoin24hrPriceChange(assetId);
 
           // Verify that USD was used as final fallback, not USDT
           verify(
-            () => mockProvider.fetchCoinMarketData(ids: ['bitcoin']),
+            () => mockProvider.fetchCoinPrices(
+              ['bitcoin'],
+              vsCurrencies: ['usd'],
+            ),
           ).called(1);
         },
       );
@@ -739,42 +687,13 @@ void main() {
             subClass: CoinSubClass.utxo,
           );
 
-          // Mock the market data response
+          // Mock the price response
           when(
-            () => mockProvider.fetchCoinMarketData(
-              ids: any(named: 'ids'),
-              vsCurrency: any(named: 'vsCurrency'),
+            () => mockProvider.fetchCoinPrices(
+              any(),
+              vsCurrencies: any(named: 'vsCurrencies'),
             ),
-          ).thenAnswer(
-            (_) async => [
-              CoinMarketData(
-                id: 'bitcoin',
-                symbol: 'btc',
-                name: 'Bitcoin',
-                currentPrice: Decimal.fromInt(50000),
-                marketCap: Decimal.fromInt(1000000000),
-                marketCapRank: Decimal.fromInt(1),
-                fullyDilutedValuation: Decimal.fromInt(1050000000),
-                totalVolume: Decimal.fromInt(25000000),
-                high24h: Decimal.fromInt(52000),
-                low24h: Decimal.fromInt(48000),
-                priceChange24h: Decimal.fromInt(1000),
-                priceChangePercentage24h: Decimal.fromInt(2),
-                marketCapChange24h: Decimal.fromInt(50000000),
-                marketCapChangePercentage24h: Decimal.fromInt(5),
-                circulatingSupply: Decimal.fromInt(19000000),
-                totalSupply: Decimal.fromInt(21000000),
-                maxSupply: Decimal.fromInt(21000000),
-                ath: Decimal.fromInt(69000),
-                athChangePercentage: Decimal.parse('-27.5'),
-                athDate: DateTime.parse('2021-11-10T14:24:11.849Z'),
-                atl: Decimal.parse('67.81'),
-                atlChangePercentage: Decimal.parse('73662.1'),
-                atlDate: DateTime.parse('2013-07-06T00:00:00.000Z'),
-                lastUpdated: DateTime.now(),
-              ),
-            ],
-          );
+          ).thenAnswer((_) async => {'bitcoin': _bitcoinPrice()});
 
           // Call method with EUR fiat currency
           await repository.getCoin24hrPriceChange(
@@ -784,9 +703,9 @@ void main() {
 
           // Verify that EUR was used correctly
           verify(
-            () => mockProvider.fetchCoinMarketData(
-              ids: ['bitcoin'],
-              vsCurrency: 'eur',
+            () => mockProvider.fetchCoinPrices(
+              ['bitcoin'],
+              vsCurrencies: ['eur'],
             ),
           ).called(1);
         },
@@ -794,3 +713,11 @@ void main() {
     });
   });
 }
+
+/// A current Bitcoin price as `fetchCoinPrices` returns it.
+AssetMarketInformation _bitcoinPrice() => AssetMarketInformation(
+  ticker: 'bitcoin',
+  lastPrice: Decimal.fromInt(50000),
+  lastUpdatedTimestamp: DateTime.now(),
+  change24h: Decimal.fromInt(2),
+);

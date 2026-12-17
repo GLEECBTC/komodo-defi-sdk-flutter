@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+ - **FIX**(market-data): `fiatPrice`, `maybeFiatPrice` and `priceChange24h`
+   allow one attempt per price repository, and at least 3, as
+   `fiatPriceHistory` already did. A coin that only the last repository
+   prices is no longer left without a price when the ones before it fail.
  - **FIX**(market-data): `fiatPriceHistory` keeps past days' prices across the
    five-minute cache rotation, waits an hour before asking again for a past
    day no repository priced, and prices today with the current price, falling

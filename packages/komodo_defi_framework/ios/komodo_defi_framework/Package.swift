@@ -5,7 +5,14 @@ let package = Package(
     name: "komodo_defi_framework",
     platforms: [.iOS(.v15)],
     products: [
-        .library(name: "komodo-defi-framework", targets: ["komodo_defi_framework"]),
+        // Dynamic, so the framework keeps exporting KDF's functions. Dart looks
+        // them up by name at run time, and archiving an app strips the exports
+        // of the app executable, which a static product is linked into.
+        .library(
+            name: "komodo-defi-framework",
+            type: .dynamic,
+            targets: ["komodo_defi_framework"]
+        ),
     ],
     targets: [
         .binaryTarget(name: "KdfIOS", path: "KdfIOS.xcframework"),

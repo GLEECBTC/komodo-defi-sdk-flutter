@@ -217,6 +217,7 @@ class KdfAuthService implements IAuthService {
     LifiIntegratorConfig? lifiIntegrator,
     KdfDesktopDataDirectory? desktopDataDirectory,
     KdfStartupCatalog startupCatalog = KdfStartupCatalog.bundled,
+    this._loadSeedNodes = SeedNodeService.fetchSeedNodes,
     Duration identityRecheckDelay = const Duration(seconds: 2),
     Duration dispatchLeaseTimeout = const Duration(seconds: 10),
   }) : _secureStorage = secureStorage ?? SecureLocalStorage(),
@@ -239,6 +240,9 @@ class KdfAuthService implements IAuthService {
 
   /// Lists KDF's coins at every start; see [KdfStartupCatalog].
   final KdfStartupCatalog _startupCatalog;
+
+  /// Supplies the seed nodes for every start; see [StartupSeedNodes].
+  final SeedNodeLoader _loadSeedNodes;
   final StreamController<KdfUser?> _authStateController =
       StreamController.broadcast();
   final SecureLocalStorage _secureStorage;
@@ -517,9 +521,11 @@ class KdfAuthService implements IAuthService {
         if (activeUser?.walletId.name == walletName) {
           return activeUser!;
         }
-        // If running but wrong user, stop KDF
-        await _stopKdf();
       }
+      // End any previous session before reading the target's credentials.
+      // This write lock spans configuration and startup, so no other auth
+      // transition can start an engine that would need stopping again.
+      await _stopForAuthenticatedStart();
 
       final storedUser = await _secureStorage.getUser(walletName);
       if (storedUser == null) {
@@ -1518,6 +1524,7 @@ class KdfAuthService implements IAuthService {
         lifiIntegrator: _lifiIntegrator,
         desktopDataDirectory: _desktopDataDirectory,
         catalog: _startupCatalog,
+        loadSeedNodes: _loadSeedNodes,
       ).catchError((Object error, StackTrace stackTrace) {
         _noAuthConfigFuture = null;
         Error.throwWithStackTrace(error, stackTrace);
