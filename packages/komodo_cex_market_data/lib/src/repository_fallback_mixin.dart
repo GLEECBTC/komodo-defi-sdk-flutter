@@ -49,6 +49,16 @@ mixin RepositoryFallbackMixin {
   /// again within that lookup. Moving on to another repository does not wait.
   BackoffStrategy get fallbackBackoffStrategy => _fallbackBackoffStrategy;
 
+  /// When each asset and request type that no repository serves was last
+  /// reported.
+  final Map<String, DateTime> _unsupportedReportedAt = {};
+  static const _supportCheckTimeout = Duration(seconds: 5);
+
+  /// How long a report that no repository serves an asset holds back the
+  /// next one for the same asset, quote and request type. Prices refresh
+  /// every few minutes, and a gap in coverage rarely closes sooner.
+  Duration get unsupportedReportInterval => const Duration(hours: 1);
+
   /// Must be implemented by the mixing class
   List<CexRepository> get priceRepositories;
 
@@ -163,6 +173,43 @@ mixin RepositoryFallbackMixin {
       'Applying immediate ${_repositoryBackoffDuration.inMinutes}-minute backoff '
       'until ${backoffEnd.toIso8601String()}',
     );
+  }
+
+  /// Logs at INFO that no repository serves the request, at most once per
+  /// [unsupportedReportInterval] for each asset, quote and request type, so a
+  /// gap in price coverage shows in release logs without a line per refresh.
+  ///
+  /// A repository in backoff, or one that cannot check its support, may
+  /// serve the request once it recovers. That is an outage, not a gap, and
+  /// is not reported.
+  Future<void> _reportIfUnsupported(
+    AssetId assetId,
+    QuoteCurrency quoteCurrency,
+    PriceRequestType requestType,
+  ) async {
+    final request =
+        '${assetId.symbol.assetConfigId}/${quoteCurrency.symbol} '
+        'for ${requestType.name}';
+    final now = DateTime.now();
+    final reportedAt = _unsupportedReportedAt[request];
+    if (reportedAt != null) {
+      // A clock that moved backwards counts as expired rather than recent.
+      final age = now.difference(reportedAt);
+      if (!age.isNegative && age < unsupportedReportInterval) return;
+    }
+
+    try {
+      final answers = await Future.wait([
+        for (final repo in priceRepositories)
+          repo.supports(assetId, quoteCurrency, requestType),
+      ], eagerError: true).timeout(_supportCheckTimeout);
+      if (answers.contains(true)) return;
+    } catch (_) {
+      return;
+    }
+
+    _unsupportedReportedAt[request] = now;
+    _logger.info('No price repository supports $request');
   }
 
   /// Records a repository success
@@ -289,6 +336,7 @@ mixin RepositoryFallbackMixin {
     );
 
     if (repositories.isEmpty) {
+      await _reportIfUnsupported(assetId, quoteCurrency, requestType);
       throw StateError(
         'No repository supports ${assetId.symbol.assetConfigId}/$quoteCurrency '
         'for $operationName',
@@ -382,12 +430,14 @@ mixin RepositoryFallbackMixin {
         return result;
       } catch (e, s) {
         lastException = e is Exception ? e : Exception(e.toString());
-        _recordRepositoryFailure(repo, lastException);
         // A rejected request would be rejected again, so only a provider
-        // failure leaves the repository open to another attempt.
+        // failure leaves the repository open to another attempt. A rejection
+        // is about this asset alone, so it does not count toward the backoff
+        // that keeps the repository from every other asset.
         if (_isRequestError(e)) {
           finishedRepositories.add(repo);
         } else {
+          _recordRepositoryFailure(repo, lastException);
           failedRepositories.add(repo);
         }
 
@@ -453,5 +503,6 @@ mixin RepositoryFallbackMixin {
     _repositoryFailures.clear();
     _repositoryFailureCounts.clear();
     _rateLimitedRepositories.clear();
+    _unsupportedReportedAt.clear();
   }
 }

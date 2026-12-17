@@ -1,5 +1,18 @@
 ## Unreleased
 
+ - **FIX**(binance): price current values and 24h changes only from pairs
+   that trade now. A halted pair still allows spot trading, so Binance claimed
+   coins whose pairs had all stopped, such as KMD, failed every price lookup
+   for lack of a candle and reported the 24h change frozen at the halt.
+   History still uses a halted pair's older candles, and a coin whose USDT
+   pair is halted is priced from another stablecoin pair that trades.
+ - **FIX**(fallback): a rejected request (`ArgumentError`, `UnsupportedError`)
+   no longer counts toward a repository's backoff. The Komodo feed now
+   rejects a ticker its response leaves out, so a coin dropping out of the
+   feed no longer benches it for every other coin.
+ - **FEAT**(fallback): log at INFO when no repository supports an asset, at
+   most once an hour for each asset, quote and request type
+   (`unsupportedReportInterval`).
  - **FIX**(coinpaprika): start history requests at the first UTC midnight the
    plan accepts. CoinPaprika reads a date-only start as 00:00 UTC, so the
    first 90-day batch of a year was always refused.

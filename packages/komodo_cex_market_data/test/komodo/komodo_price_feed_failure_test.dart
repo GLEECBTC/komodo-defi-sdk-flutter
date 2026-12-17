@@ -7,9 +7,12 @@ import 'package:http/testing.dart';
 import 'package:komodo_cex_market_data/komodo_cex_market_data.dart';
 import 'package:komodo_defi_types/komodo_defi_type_utils.dart' show retry;
 import 'package:komodo_defi_types/komodo_defi_types.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:test/test.dart';
 
 const _tickers = ['KMD', 'BTC', 'LTC', 'DOGE'];
+
+class _Fallback extends Mock implements CexRepository {}
 
 class _FakeFeed implements IKomodoPriceProvider {
   int requests = 0;
@@ -56,6 +59,12 @@ Future<List<Object>> _outcomes(List<Future<Decimal>> lookups) => Future.wait([
 ]).timeout(const Duration(seconds: 5));
 
 void main() {
+  setUpAll(() {
+    registerFallbackValue(_asset('KMD'));
+    registerFallbackValue(Stablecoin.usdt);
+    registerFallbackValue(PriceRequestType.currentPrice);
+  });
+
   group('KomodoPriceRepository feed failures', () {
     late _FakeFeed feed;
     late DateTime now;
@@ -142,15 +151,68 @@ void main() {
         );
         await expectLater(
           repository.getCoinFiatPrice(_asset(ticker)),
-          throwsException,
+          throwsUnsupportedError,
         );
         await expectLater(
           repository.getCoin24hrPriceChange(_asset(ticker)),
-          throwsException,
+          throwsUnsupportedError,
         );
       }
       expect((await repository.getCoinList()).map((coin) => coin.id), ['KMD']);
+      // KMD is listed without a 24h change.
+      await expectLater(
+        repository.getCoin24hrPriceChange(_asset('KMD')),
+        throwsUnsupportedError,
+      );
     });
+
+    test(
+      'tickers a refresh drops mid-lookup fall back without benching the feed',
+      () async {
+        final fallback = _Fallback();
+        when(() => fallback.supports(any(), any(), any()))
+            .thenAnswer((_) async => true);
+        when(
+          () => fallback.getCoinFiatPrice(
+            any(),
+            fiatCurrency: any(named: 'fiatCurrency'),
+          ),
+        ).thenAnswer((_) async => Decimal.fromInt(2));
+        final manager = _FallbackManager([repository, fallback]);
+        Future<Decimal> price(String ticker) => manager.tryRepositoriesInOrder(
+          _asset(ticker),
+          Stablecoin.usdt,
+          PriceRequestType.currentPrice,
+          (repo) => repo.getCoinFiatPrice(_asset(ticker)),
+          'fiatPrice',
+        );
+        expect(await repository.getCoinList(), hasLength(_tickers.length));
+
+        // Three lookups see their tickers listed, then wait for a refresh
+        // that leaves them out.
+        now = now.add(const Duration(minutes: 5));
+        feed
+          ..prices = {
+            'BTC': AssetMarketInformation(
+              ticker: 'BTC',
+              lastPrice: Decimal.one,
+            ),
+          }
+          ..gate = Completer<void>();
+        final dropped = [
+          for (final ticker in ['KMD', 'LTC', 'DOGE']) price(ticker),
+        ];
+        await pumpEventQueue();
+        feed.gate!.complete();
+
+        expect(
+          await Future.wait(dropped).timeout(const Duration(seconds: 5)),
+          everyElement(Decimal.fromInt(2)),
+        );
+        expect(feed.requests, 2);
+        expect(await price('BTC'), Decimal.one);
+      },
+    );
   });
 
   group('KomodoPriceProvider', () {
