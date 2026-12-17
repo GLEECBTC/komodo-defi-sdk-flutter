@@ -557,9 +557,7 @@ extension KdfExtensions on KdfAuthService {
       );
     }
 
-    // Fetch seed nodes using the dedicated service
-    final (seedNodes: seedNodes, netId: netId) =
-        await SeedNodeService.fetchSeedNodes();
+    final (seedNodes: seedNodes, netId: netId) = await _loadSeedNodes();
 
     return KdfStartupConfig.generateWithDefaults(
       walletName: walletName,

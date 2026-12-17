@@ -428,7 +428,9 @@ class KomodoDefiLocalAuth implements KomodoDefiAuth {
   /// [lifiProxyUrl] reaches every KDF start; see
   /// `KdfStartupConfig.lifiProxyUrl`. So does [desktopDataDirectory]; see
   /// [KdfDesktopDataDirectory]. So does [startupCatalog], which lists KDF's
-  /// coins and must match the SDK's asset catalog.
+  /// coins and must match the SDK's asset catalog. [loadSeedNodes] supplies
+  /// every start's seed nodes; the default waits for the remote list, and
+  /// [StartupSeedNodes] does not.
   KomodoDefiLocalAuth({
     required KomodoDefiFramework kdf,
     required IKdfHostConfig hostConfig,
@@ -437,6 +439,7 @@ class KomodoDefiLocalAuth implements KomodoDefiAuth {
     LifiIntegratorConfig? lifiIntegrator,
     KdfDesktopDataDirectory? desktopDataDirectory,
     KdfStartupCatalog startupCatalog = KdfStartupCatalog.bundled,
+    SeedNodeLoader loadSeedNodes = SeedNodeService.fetchSeedNodes,
   }) : _allowRegistrations = allowRegistrations,
        _authService = KdfAuthService(
          kdf,
@@ -445,6 +448,7 @@ class KomodoDefiLocalAuth implements KomodoDefiAuth {
          lifiIntegrator: lifiIntegrator,
          desktopDataDirectory: desktopDataDirectory,
          startupCatalog: startupCatalog,
+         loadSeedNodes: loadSeedNodes,
        ) {
     _trezorAuthService = TrezorAuthService(_authService, TrezorRepository(kdf));
   }
