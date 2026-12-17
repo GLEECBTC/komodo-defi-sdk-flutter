@@ -10,6 +10,18 @@
    be mistaken for unavailable dates; a rate limit stops the remaining batches.
  - **FIX**(fallback): try each healthy provider after health changes reorder
    the list, and allow incomplete history results to continue to fallback.
+ - **FEAT**(coingecko): fetch current prices and 24h changes with one
+   `/simple/price` request for every coin looked up at about the same time,
+   instead of a `/history` and a `/coins/markets` request per coin. Answers are
+   reused for five minutes, a request also renews the coins looked up in the
+   last ten minutes, and a failed request is not repeated for five minutes.
+   `fetchCoinPrices` reads each coin on its own and sends at most 100 ids per
+   request.
+ - **FIX**(coingecko): refuse a current price CoinGecko last updated more than
+   an hour ago. CoinGecko keeps serving the last price of a coin it no longer
+   tracks, such as MCL's from May 2026.
+ - **FIX**(coingecko): ask `/history` for the UTC day of a date. A device ahead
+   of UTC asked for a day that had not begun in UTC, which CoinGecko refuses.
 
 ## 0.2.0 (2026-10-28)
 

@@ -7,22 +7,21 @@ import 'package:komodo_cex_market_data/src/_core_index.dart';
 import 'package:komodo_defi_types/komodo_defi_types.dart';
 import 'package:test/test.dart';
 
-// The mocked-provider tests build CoinMarketData directly, so they never parse
-// the keys the API sends.
+// The mocked-provider tests build AssetMarketInformation directly, so they
+// never parse the keys the API sends.
 void main() {
   test(
     'CoinGeckoRepository.getCoin24hrPriceChange reads the change the API sends',
     () async {
       final client = MockClient(
         (_) async => http.Response(
-          jsonEncode([
-            {
-              'id': 'bitcoin',
-              'symbol': 'btc',
-              'name': 'Bitcoin',
-              'price_change_percentage_24h': -0.94844,
+          jsonEncode({
+            'bitcoin': {
+              'usd': 86000,
+              'usd_24h_change': -0.94844,
+              'last_updated_at': DateTime.now().millisecondsSinceEpoch ~/ 1000,
             },
-          ]),
+          }),
           200,
         ),
       );

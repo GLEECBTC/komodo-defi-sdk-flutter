@@ -1,3 +1,4 @@
+import 'package:async/async.dart';
 import 'package:decimal/decimal.dart';
 import 'package:komodo_cex_market_data/src/cex_repository.dart';
 import 'package:komodo_cex_market_data/src/coingecko/_coingecko_index.dart';
@@ -5,20 +6,32 @@ import 'package:komodo_cex_market_data/src/common/shared_fetch.dart';
 import 'package:komodo_cex_market_data/src/id_resolution_strategy.dart';
 import 'package:komodo_cex_market_data/src/models/_models_index.dart';
 import 'package:komodo_cex_market_data/src/repository_selection_strategy.dart';
-import 'package:komodo_defi_types/komodo_defi_types.dart';
+import 'package:komodo_defi_types/komodo_defi_types.dart' hide Result;
+import 'package:logging/logging.dart';
+
+part '_coingecko_current_prices.dart';
 
 /// The number of seconds in a day.
 const int secondsInDay = 86400;
 
 /// A repository class for interacting with the CoinGecko API.
+///
+/// ## Current prices and 24h changes
+/// Lookups that arrive together share one `/simple/price` request, and its
+/// answers are reused for five minutes. A price CoinGecko last updated more
+/// than an hour ago is refused, since CoinGecko keeps the last price of a coin
+/// it no longer tracks. Prices for past dates come from `/history`.
 class CoinGeckoRepository implements CexRepository {
   /// Creates a new instance of [CoinGeckoRepository].
   CoinGeckoRepository({
     required this.coinGeckoProvider,
     this.apiPlan = const CoingeckoApiPlan.demo(),
     bool enableMemoization = true,
+    DateTime Function() clock = DateTime.now,
   }) : _idResolutionStrategy = CoinGeckoIdResolutionStrategy(),
-       _enableMemoization = enableMemoization;
+       _enableMemoization = enableMemoization,
+       _coinList = RetryingMemoizer(name: 'CoinGecko coin list', clock: clock),
+       _currentPrices = _CurrentPrices(coinGeckoProvider, clock);
 
   /// The CoinGecko provider to use for fetching data.
   final ICoinGeckoProvider coinGeckoProvider;
@@ -33,10 +46,12 @@ class CoinGeckoRepository implements CexRepository {
   /// fetch is not repeated until a cooldown has passed: every price request
   /// runs supports(), which calls getCoinList(), so retrying each time would
   /// be a request storm that exhausts the rate limit.
-  final _coinList = RetryingMemoizer<List<CexCoin>>(
-    name: 'CoinGecko coin list',
-  );
+  final RetryingMemoizer<List<CexCoin>> _coinList;
   Set<String>? _cachedFiatCurrencies;
+
+  final _CurrentPrices _currentPrices;
+
+  static final Logger _logger = Logger('CoinGeckoRepository');
 
   /// Fetches the CoinGecko market data.
   ///
@@ -175,9 +190,14 @@ class CoinGeckoRepository implements CexRepository {
     final tradingSymbol = resolveTradingSymbol(assetId);
     final mappedFiatId = fiatCurrency.coinGeckoId;
 
+    if (priceDate == null) {
+      final latest = await _currentPrices.latest(tradingSymbol, mappedFiatId);
+      return latest.lastPrice;
+    }
+
     final coinPrice = await coinGeckoProvider.fetchCoinHistoricalMarketData(
       id: tradingSymbol,
-      date: priceDate ?? DateTime.now(),
+      date: priceDate,
     );
 
     return _extractPriceFromResponse(coinPrice, mappedFiatId);
@@ -273,17 +293,12 @@ class CoinGeckoRepository implements CexRepository {
       throw ArgumentError('Coin and fiat coin cannot be the same');
     }
 
-    final priceData = await coinGeckoProvider.fetchCoinMarketData(
-      ids: [tradingSymbol],
-      vsCurrency: mappedFiatId, // Use mapped fiat currency
-    );
-    if (priceData.length != 1) {
-      throw Exception('Invalid market data for $tradingSymbol');
-    }
-
-    final priceChange = priceData.first.priceChangePercentage24h;
+    final latest = await _currentPrices.latest(tradingSymbol, mappedFiatId);
+    final priceChange = latest.change24h;
     if (priceChange == null) {
-      throw Exception('Price change data not available for $tradingSymbol');
+      throw UnsupportedError(
+        'CoinGecko has no 24h price change for $tradingSymbol',
+      );
     }
     return priceChange;
   }
