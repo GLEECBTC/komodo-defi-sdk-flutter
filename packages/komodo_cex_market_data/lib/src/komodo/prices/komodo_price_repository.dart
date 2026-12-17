@@ -55,16 +55,26 @@ class KomodoPriceRepository extends CexRepository {
     DateTime? priceDate,
     QuoteCurrency fiatCurrency = Stablecoin.usdt,
   }) async {
+    final priceData = await _tickerFor(assetId);
+    return priceData.lastPrice;
+  }
+
+  /// [assetId]'s entry in the current response.
+  ///
+  /// Throws [UnsupportedError] when the response leaves it out, which a
+  /// refresh can do between a support check and the lookup. A request for
+  /// that asset is rejected, so the lookup moves on to another repository
+  /// without counting a failure against the feed, which still prices every
+  /// other asset.
+  Future<AssetMarketInformation> _tickerFor(AssetId assetId) async {
     final prices = await _getCachedKomodoPrices();
     final ticker = assetId.symbol.configSymbol.toUpperCase();
 
-    final priceData = prices.values.firstWhere(
+    return prices.values.firstWhere(
       (AssetMarketInformation element) =>
           element.ticker.toUpperCase() == ticker,
-      orElse: () => throw Exception('Price not found for $ticker'),
+      orElse: () => throw UnsupportedError('Price not found for $ticker'),
     );
-
-    return priceData.lastPrice;
   }
 
   /// Gets cached Komodo prices or fetches fresh data if cache is expired.
@@ -141,20 +151,15 @@ class KomodoPriceRepository extends CexRepository {
     AssetId assetId, {
     QuoteCurrency fiatCurrency = Stablecoin.usdt,
   }) async {
-    final prices = await _getCachedKomodoPrices();
-    final ticker = assetId.symbol.configSymbol.toUpperCase();
-
-    final priceData = prices.values.firstWhere(
-      (AssetMarketInformation element) =>
-          element.ticker.toUpperCase() == ticker,
-      orElse: () => throw Exception('Price change not found for $ticker'),
-    );
-
-    if (priceData.change24h == null) {
-      throw Exception('24h price change not available for $ticker');
+    final priceData = await _tickerFor(assetId);
+    final change24h = priceData.change24h;
+    if (change24h == null) {
+      throw UnsupportedError(
+        '24h price change not available for ${priceData.ticker}',
+      );
     }
 
-    return priceData.change24h!;
+    return change24h;
   }
 
   @override

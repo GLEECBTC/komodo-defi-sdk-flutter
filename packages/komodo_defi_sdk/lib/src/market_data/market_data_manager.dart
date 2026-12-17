@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' show max;
 
 import 'package:decimal/decimal.dart';
 import 'package:komodo_cex_market_data/komodo_cex_market_data.dart';
@@ -143,6 +144,12 @@ class CexMarketDataManager
 
   @override
   RepositorySelectionStrategy get selectionStrategy => _selectionStrategy;
+
+  /// Enough attempts for a lookup to reach every repository, and never fewer
+  /// than the mixin's default of 3. A repository that claims an asset but
+  /// fails it would otherwise use up an attempt that a later repository
+  /// needed.
+  int get _maxAttempts => max(3, priceRepositories.length);
 
   // Cache to store asset prices
   final Map<String, Decimal> _priceCache = {};
@@ -388,6 +395,7 @@ class CexMarketDataManager
         quoteCurrency: quoteCurrency,
       ),
       'fiatPrice',
+      maxTotalAttempts: _maxAttempts,
     );
   }
 
@@ -424,6 +432,7 @@ class CexMarketDataManager
         quoteCurrency: quoteCurrency,
       ),
       'maybeFiatPrice',
+      maxTotalAttempts: _maxAttempts,
     );
   }
 
@@ -460,6 +469,7 @@ class CexMarketDataManager
         return priceChange;
       },
       'priceChange24h',
+      maxTotalAttempts: _maxAttempts,
     );
   }
 
@@ -546,9 +556,7 @@ class CexMarketDataManager
             return accumulated;
           },
           'fiatPriceHistory',
-          maxTotalAttempts: priceRepositories.length > 3
-              ? priceRepositories.length
-              : 3,
+          maxTotalAttempts: _maxAttempts,
           isComplete: (result) => missingDates.every(result.containsKey),
         );
       } catch (e) {
