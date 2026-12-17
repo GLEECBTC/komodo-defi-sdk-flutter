@@ -352,8 +352,11 @@ extension KdfExtensions on KdfAuthService {
     await _subscribeToShutdownSignals();
   }
 
-  // consider moving to kdf api
-  Future<void> _restartKdf(KdfStartupConfig config) async {
+  /// The stop half of the engine restart for a sign-in or registration. Call
+  /// it once, under the auth write lock that also covers
+  /// [_startAuthenticatedKdf], so no other transition can start an engine in
+  /// between. Both halves keep the `_restartKdf` log label.
+  Future<void> _stopForAuthenticatedStart() async {
     final stopStopwatch = Stopwatch()..start();
     await _stopKdf();
     stopStopwatch.stop();
@@ -361,7 +364,11 @@ extension KdfExtensions on KdfAuthService {
       '_restartKdf: stop phase completed in '
       '${stopStopwatch.elapsedMilliseconds}ms',
     );
+  }
 
+  /// The start half: only after [_stopForAuthenticatedStart], under the same
+  /// auth write lock.
+  Future<void> _startAuthenticatedKdf(KdfStartupConfig config) async {
     final startStopwatch = Stopwatch()..start();
     final kdfResult = await _lockEngine(() => _kdfFramework.startKdf(config));
     startStopwatch.stop();

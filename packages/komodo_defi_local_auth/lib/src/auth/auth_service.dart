@@ -517,9 +517,11 @@ class KdfAuthService implements IAuthService {
         if (activeUser?.walletId.name == walletName) {
           return activeUser!;
         }
-        // If running but wrong user, stop KDF
-        await _stopKdf();
       }
+      // End any previous session before reading the target's credentials.
+      // This write lock spans configuration and startup, so no other auth
+      // transition can start an engine that would need stopping again.
+      await _stopForAuthenticatedStart();
 
       final storedUser = await _secureStorage.getUser(walletName);
       if (storedUser == null) {
