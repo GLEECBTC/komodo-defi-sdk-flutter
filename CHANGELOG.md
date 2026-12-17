@@ -13,7 +13,9 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
   the provider's own checkout through a single-use session, and follows the
   order until the crypto arrives. Transak is the first provider, and
   `contract/transak_proxy.json` specifies the proxy route for any
-  implementation.
+  implementation. `komodo_ui` adds `FiatOnrampView`, a complete Buy form
+  that a host translates and styles. It opens checkout in the browser, or an
+  in-app browser on phones, never in a web view.
 
 ### Fixes
 

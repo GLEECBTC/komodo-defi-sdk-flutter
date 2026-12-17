@@ -1,0 +1,124 @@
+{
+  "BTC": {
+    "active": false,
+    "avg_blocktime": 600,
+    "bech32_hrp": "bc",
+    "binance_id": "BTC",
+    "coin": "BTC",
+    "coingecko_id": "bitcoin",
+    "coinpaprika_id": "btc-bitcoin",
+    "currently_enabled": false,
+    "derivation_path": "m/44'/0'",
+    "electrum": [
+      {
+        "protocol": "TCP",
+        "url": "blackie.c3-soft.com:57001"
+      },
+      {
+        "protocol": "SSL",
+        "url": "blackie.c3-soft.com:57002"
+      }
+    ],
+    "explorer_address_url": "address/",
+    "explorer_block_url": "block/",
+    "explorer_tx_url": "transaction/",
+    "explorer_url": "https://blockchair.com/bitcoin/",
+    "fname": "Bitcoin",
+    "is_testnet": false,
+    "livecoinwatch_id": "BTC",
+    "mm2": 1,
+    "name": "Bitcoin",
+    "p2shtype": 5,
+    "protocol": {
+      "chain_variant": "BTC",
+      "type": "UTXO"
+    },
+    "pubtype": 0,
+    "required_confirmations": 1,
+    "rpcport": 8332,
+    "segwit": true,
+    "sign_message_prefix": "Bitcoin Signed Message:\n",
+    "supported": [],
+    "trezor_coin": "Bitcoin",
+    "txfee": 0,
+    "type": "UTXO",
+    "wallet_only": false,
+    "wiftype": 128
+  },
+  "TRX": {
+    "active": false,
+    "avg_blocktime": 0.45,
+    "binance_id": "TRX",
+    "coin": "TRX",
+    "coingecko_id": "",
+    "coinpaprika_id": "",
+    "currently_enabled": false,
+    "decimals": 6,
+    "derivation_path": "m/44'/195'",
+    "explorer_address_url": "#/address/",
+    "explorer_block_url": "#/block/",
+    "explorer_tx_url": "#/transaction/",
+    "explorer_url": "https://tronscan.org/",
+    "fname": "TRON",
+    "is_testnet": false,
+    "livecoinwatch_id": "TRX",
+    "mm2": 1,
+    "name": "TRON",
+    "nodes": [
+      {
+        "url": "https://api.trongrid.io"
+      },
+      {
+        "url": "https://tron-rpc.publicnode.com"
+      }
+    ],
+    "protocol": {
+      "protocol_data": {
+        "network": "Mainnet"
+      },
+      "type": "TRX"
+    },
+    "required_confirmations": 1,
+    "supported": [],
+    "type": "TRX",
+    "wallet_only": true
+  },
+  "USDT-TRC20": {
+    "active": false,
+    "coin": "USDT-TRC20",
+    "coingecko_id": "",
+    "coinpaprika_id": "",
+    "contract_address": "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t",
+    "currently_enabled": false,
+    "decimals": 6,
+    "derivation_path": "m/44'/195'",
+    "explorer_address_url": "#/address/",
+    "explorer_block_url": "#/block/",
+    "explorer_tx_url": "#/transaction/",
+    "explorer_url": "https://tronscan.org/",
+    "fname": "Tether",
+    "is_testnet": false,
+    "livecoinwatch_id": "USDT",
+    "mm2": 1,
+    "name": "Tether",
+    "nodes": [
+      {
+        "url": "https://api.trongrid.io"
+      },
+      {
+        "url": "https://tron-rpc.publicnode.com"
+      }
+    ],
+    "parent_coin": "TRX",
+    "protocol": {
+      "protocol_data": {
+        "contract_address": "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t",
+        "platform": "TRX"
+      },
+      "type": "TRC20"
+    },
+    "supported": [],
+    "type": "TRC-20",
+    "wallet_only": true
+  }
+}
