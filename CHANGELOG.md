@@ -22,6 +22,31 @@ See the [migration guide and package versions](docs/RELEASE_0.10.0.md) and
   local catalog cleanup without repeating the engine deletion.
   [SDK#448](https://github.com/GLEECBTC/komodo-defi-sdk-flutter/pull/448) ·
   [SDK#450](https://github.com/GLEECBTC/komodo-defi-sdk-flutter/pull/450)
+- **Device vault plugin** — The new `komodo_device_vault` package keeps
+  secrets behind the device owner's check on iOS, macOS and Android. Its
+  storage names and security settings come from the app's native
+  configuration, listed in the migration guide. No SDK package depends on it.
+  [SDK#485](https://github.com/GLEECBTC/komodo-defi-sdk-flutter/pull/485)
+- **Wallet-owned KDF executable on Windows** — Builds with
+  `--dart-define=GLEEC_WINDOWS_EXECUTABLE_KDF=true` run `kdf.exe` from the
+  app's directory instead of loading the KDF library. The startup
+  configuration, credentials included, reaches the process only through a
+  per-launch named pipe that only the current user can open, and a job object
+  ends the process with the app.
+  [SDK#472](https://github.com/GLEECBTC/komodo-defi-sdk-flutter/pull/472)
+- **Swift Package Manager for Apple builds** — Apps can build for iOS and
+  macOS with Swift Package Manager. `dart run
+  komodo_defi_framework:prepare_apple_kdf ios` (or `macos`) verifies the
+  pinned KDF archive and packages it as a local XCFramework. On iOS, KDF links
+  into its own dynamic framework, so archived apps keep its exports.
+  [SDK#468](https://github.com/GLEECBTC/komodo-defi-sdk-flutter/pull/468) ·
+  [SDK#482](https://github.com/GLEECBTC/komodo-defi-sdk-flutter/pull/482)
+- **Engine starts without waiting for seed nodes** —
+  `KomodoDefiSdkConfig.refreshSeedNodesInBackground`, off by default, lets an
+  engine the SDK starts use the last fetched or bundled seed-node list instead
+  of waiting up to 15 seconds for the remote list, which then refreshes in the
+  background.
+  [SDK#489](https://github.com/GLEECBTC/komodo-defi-sdk-flutter/pull/489)
 
 ### Migration
 
@@ -32,6 +57,10 @@ See the [migration guide and package versions](docs/RELEASE_0.10.0.md) and
   sensitive operations. The defaults preserve the existing simple call forms.
   [SDK#445](https://github.com/GLEECBTC/komodo-defi-sdk-flutter/pull/445) ·
   [SDK#448](https://github.com/GLEECBTC/komodo-defi-sdk-flutter/pull/448)
+- `CoinGeckoRepository` now takes current prices and 24-hour changes from
+  `fetchCoinPrices`. Custom `ICoinGeckoProvider` implementations must return
+  each coin's `lastUpdatedTimestamp` and `change24h` there.
+  [SDK#491](https://github.com/GLEECBTC/komodo-defi-sdk-flutter/pull/491)
 
 ### Fixes
 
@@ -103,14 +132,40 @@ See the [migration guide and package versions](docs/RELEASE_0.10.0.md) and
   asset that failed to activate now polls alone instead of also running a
   stale-balance guard on the same 30-second interval. Concurrent callers that
   both missed the pending-activation check now share one attempt.
+- **Resumed creation checks the recovery phrase** — When a `register` retry
+  finds the wallet already saved in KDF, it checks the supplied recovery
+  phrase and wallet type against that wallet before resuming, and throws
+  `AuthException` on a mismatch.
+  [SDK#467](https://github.com/GLEECBTC/komodo-defi-sdk-flutter/pull/467)
+- **Faster engine starts** — A native-library start checks RPC readiness at
+  once, then every 50 ms for the first second and every 250 ms after that,
+  instead of sleeping 500 ms before each check. A sign-in that replaces the
+  running engine stops it once instead of twice.
+  [SDK#488](https://github.com/GLEECBTC/komodo-defi-sdk-flutter/pull/488) ·
+  [SDK#487](https://github.com/GLEECBTC/komodo-defi-sdk-flutter/pull/487)
+- **Local engine traffic stays on loopback** — RPC to a local KDF executable,
+  and event streaming from any local engine, connect directly to loopback,
+  ignoring proxy configuration and redirects.
+  [SDK#472](https://github.com/GLEECBTC/komodo-defi-sdk-flutter/pull/472)
+- **Prices from every source** — Binance quotes current prices and 24-hour
+  changes only from pairs that trade, so a coin whose pairs are halted, such
+  as KMD, is priced by the other repositories, and current-price lookups try
+  every repository. CoinGecko current prices come from one batched
+  `/simple/price` request, and a price CoinGecko last updated more than an
+  hour ago is refused.
+  [SDK#490](https://github.com/GLEECBTC/komodo-defi-sdk-flutter/pull/490) ·
+  [SDK#491](https://github.com/GLEECBTC/komodo-defi-sdk-flutter/pull/491)
 
 ### Build inputs
 
-- The `dev` SDK uses the combined Solana and Bitcoin/TRON LI.FI preview
-  engine at `fd8249c9`. The SDK release must replace it with the equivalent
-  official engine and verify all seven archive hashes and the bundled coins
-  catalog before an app release pins SDK `main`.
-  [SDK#457](https://github.com/GLEECBTC/komodo-defi-sdk-flutter/pull/457) ·
+- All seven targets pin KDF `v3.3.0-beta` (`bbe81f87` on KDF's `main`), which
+  includes the Solana and Bitcoin/TRON LI.FI engine changes. Builds fetch the
+  archives from `devbuilds.gleec.com`, with a mirror as fallback, and the
+  build manifest pins one checksum per target. The bundled coins are frozen at
+  `43c696e9`. Before an app release pins SDK `main`, verify all seven archives
+  and the bundled catalog.
+  [SDK#480](https://github.com/GLEECBTC/komodo-defi-sdk-flutter/pull/480) ·
+  [KDF#35](https://github.com/GLEECBTC/kdf-internal/pull/35) ·
   [KDF#49](https://github.com/GLEECBTC/kdf-internal/pull/49)
 
 ## 2026-10-28 — SDK 0.9.0 release preparation

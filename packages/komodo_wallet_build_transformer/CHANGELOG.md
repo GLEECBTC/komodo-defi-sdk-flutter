@@ -2,6 +2,13 @@
 
 - Keep GitHub authentication headers out of build logs.
 
+ - **FEAT**(apple): `prepareAppleKdfPackage` (`apple_kdf_package.dart`)
+   verifies the extracted iOS or macOS KDF artifact against the pinned
+   manifest and packages its library as the XCFramework that the framework's
+   Swift packages link. It needs macOS with Xcode. The new
+   `FetchDefiApiStep.verifyExtractedArtifact` throws when the extracted
+   artifact does not match the manifest (#468, RC #469).
+
 ## 0.5.1 (2026-10-28)
 
  - **FIX**(github): keep authentication tokens out of failed API request logs.

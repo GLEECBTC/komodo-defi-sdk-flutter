@@ -2,8 +2,6 @@
 
 - Add Solana wallet operations, wallet-scoped authorization and activation backoff.
 
-## Unreleased
-
  - **FIX**(market-data): `fiatPrice`, `maybeFiatPrice` and `priceChange24h`
    allow one attempt per price repository, and at least 3, as
    `fiatPriceHistory` already did. A coin that only the last repository
@@ -16,6 +14,11 @@
    caching absent dates, preserving retries after provider failures or backoff.
    Future dates remain unpriced, and requests crossing UTC midnight cannot
    permanently cache an unfinished daily price.
+ - **FEAT**(config): `KomodoDefiSdkConfig.refreshSeedNodesInBackground`, off
+   by default. When on, an engine the SDK starts itself takes the last
+   fetched seed-node list, or the bundled one before the first fetch, instead
+   of waiting up to 15 seconds for the remote list, which refreshes in the
+   background for the next start. A remote engine keeps its own peers (#489).
 
 ## 0.9.0 (2026-10-28)
 

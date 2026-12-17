@@ -2,8 +2,6 @@
 
 - Use provider-aware price history bounds, shared fetches, cache reuse and fallback.
 
-## Unreleased
-
  - **FIX**(binance): price current values and 24h changes only from pairs
    that trade now. A halted pair still allows spot trading, so Binance claimed
    coins whose pairs had all stopped, such as KMD, failed every price lookup
