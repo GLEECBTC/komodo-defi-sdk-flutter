@@ -146,24 +146,14 @@ class KdfOperationsNativeLibrary implements IKdfOperations {
 
     if (kDebugMode) _log('KDF started in ${timer.elapsedMilliseconds}ms');
 
-    // Wait for RPC to be fully up instead of just a fixed delay
-    // This is a workaround for the race condition where KDF is started but
-    // the RPC server is not yet ready to accept requests.
-    bool isRpcReady = false;
-    for (int i = 0; i < 20; i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 500));
-      if (_kdfMainStatus() == MainStatus.rpcIsUp) {
-        isRpcReady = true;
-        if (kDebugMode) {
-          _log('RPC server ready after ${timer.elapsedMilliseconds}ms');
-        }
-        break;
-      }
-    }
-
-    if (!isRpcReady && kDebugMode) {
+    final startup = KdfStartupResult.fromDefaultInt(result);
+    final isRpcReady = await waitForNativeRpc(startup, _kdfMainStatus);
+    if (kDebugMode && startup.isStartingOrAlreadyRunning()) {
       _log(
-        'Warning: RPC server not ready after ${timer.elapsedMilliseconds}ms',
+        isRpcReady
+            ? 'RPC server ready after ${timer.elapsedMilliseconds}ms'
+            : 'Warning: RPC server not ready after '
+                  '${timer.elapsedMilliseconds}ms',
       );
     }
 
@@ -172,7 +162,37 @@ class KdfOperationsNativeLibrary implements IKdfOperations {
       _log('Status after starting KDF: ${_kdfMainStatus()}');
     }
 
-    return KdfStartupResult.fromDefaultInt(result);
+    return startup;
+  }
+
+  static const _rpcReadyTimeout = Duration(seconds: 10);
+  static const _rpcFastPollPeriod = Duration(seconds: 1);
+  static const _rpcFastPollInterval = Duration(milliseconds: 50);
+  static const _rpcPollInterval = Duration(milliseconds: 250);
+
+  /// Waits for the RPC listener of an engine that [result] reports as started
+  /// or already running, and returns whether it came up within 10 seconds.
+  ///
+  /// `mm2_main` returns before the listener accepts requests. Reading
+  /// [status] is synchronous and cheap, so this checks at once, then every
+  /// 50 ms for the first second and every 250 ms after that. A failed start
+  /// has no listener to wait for, so it returns false at once.
+  @visibleForTesting
+  static Future<bool> waitForNativeRpc(
+    KdfStartupResult result,
+    MainStatus Function() status,
+  ) async {
+    if (!result.isStartingOrAlreadyRunning()) return false;
+    var waited = Duration.zero;
+    while (true) {
+      if (status() == MainStatus.rpcIsUp) return true;
+      if (waited >= _rpcReadyTimeout) return false;
+      final interval = waited < _rpcFastPollPeriod
+          ? _rpcFastPollInterval
+          : _rpcPollInterval;
+      await Future<void>.delayed(interval);
+      waited += interval;
+    }
   }
 
   // Since KDF main status is sync in this implementation, we can use it
