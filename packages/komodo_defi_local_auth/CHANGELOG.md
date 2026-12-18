@@ -2,6 +2,18 @@
 
 - **BREAKING**: Extend `IAuthService` for resumable provisioning, fresh credential verification and committed deletion cleanup.
 
+ - **FIX**(auth): a `register` retry that reaches a wallet KDF already saved
+   checks the supplied recovery phrase and wallet type against that wallet
+   before resuming it, and throws `AuthException` on a mismatch
+   (#467, RC #470).
+ - **FIX**(auth): a sign-in that replaces the running engine stops it once,
+   under the auth write lock, instead of twice, which added at least 500 ms
+   (#487).
+ - **FEAT**(auth): `KomodoDefiLocalAuth` and `KdfAuthService` take a
+   `loadSeedNodes` loader that supplies the seed nodes for every engine
+   start. The default, `SeedNodeService.fetchSeedNodes`, waits for the remote
+   list as before; `StartupSeedNodes` does not (#489).
+
 ## 0.7.0 (2026-10-28)
 
 Unpublished SDK 0.9.0 candidate; updated 4 November 2026 for accepted RC changes.
