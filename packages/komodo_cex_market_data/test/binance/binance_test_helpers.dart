@@ -5,10 +5,11 @@ SymbolReduced _createSymbol({
   required String symbol,
   required String baseAsset,
   required String quoteAsset,
+  String status = 'TRADING',
 }) {
   return SymbolReduced(
     symbol: symbol,
-    status: 'TRADING',
+    status: status,
     baseAsset: baseAsset,
     baseAssetPrecision: 8,
     quoteAsset: quoteAsset,
@@ -147,6 +148,40 @@ BinanceExchangeInfoResponseReduced buildRealWorldExampleExchangeInfo({
         symbol: 'NOUSDCJPY',
         baseAsset: 'NOUSDC',
         quoteAsset: 'JPY',
+      ),
+    ],
+  );
+}
+
+/// Binance as it lists KMD since July 2025: every pair halted (`BREAK`) with
+/// spot trading still allowed. PARTIAL's USDT pair is halted while its USDC
+/// pair trades; BTC trades normally.
+BinanceExchangeInfoResponseReduced buildExchangeInfoWithHaltedPairs({
+  int? serverTime,
+}) {
+  return BinanceExchangeInfoResponseReduced(
+    timezone: 'UTC',
+    serverTime:
+        serverTime ?? 1640995200000, // Fixed timestamp: 2022-01-01 00:00:00 UTC
+    symbols: [
+      _createSymbol(symbol: 'BTCUSDT', baseAsset: 'BTC', quoteAsset: 'USDT'),
+      for (final quote in ['USDT', 'BTC', 'ETH', 'BUSD'])
+        _createSymbol(
+          symbol: 'KMD$quote',
+          baseAsset: 'KMD',
+          quoteAsset: quote,
+          status: 'BREAK',
+        ),
+      _createSymbol(
+        symbol: 'PARTIALUSDT',
+        baseAsset: 'PARTIAL',
+        quoteAsset: 'USDT',
+        status: 'BREAK',
+      ),
+      _createSymbol(
+        symbol: 'PARTIALUSDC',
+        baseAsset: 'PARTIAL',
+        quoteAsset: 'USDC',
       ),
     ],
   );

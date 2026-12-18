@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:collection/collection.dart' show IterableExtension;
 import 'package:decimal/decimal.dart' show Decimal;
 import 'package:http/http.dart' as http;
 import 'package:komodo_cex_market_data/komodo_cex_market_data.dart';
@@ -116,15 +117,19 @@ abstract class ICoinGeckoProvider {
     bool localization = false,
   });
 
-  /// Fetches current prices for multiple coins in specified currencies.
+  /// Fetches current prices for multiple coins, with each coin's 24-hour
+  /// change and the time CoinGecko last updated it.
   ///
   /// [coinGeckoIds] - List of CoinGecko IDs for the coins to fetch prices for.
-  /// [vsCurrencies] - List of target currencies for price data (default: ['usd']).
+  /// Any number may be given; they are sent in requests of a bounded size.
+  /// [vsCurrencies] - The prices are in the first of these (default: 'usd').
   ///
   /// Returns a map where keys are coin IDs and values are [AssetMarketInformation]
-  /// objects containing current price data in the specified currencies.
+  /// objects with the price, 24-hour change and update time. Each coin is read
+  /// on its own: one without a usable price is left out rather than failing
+  /// the others.
   ///
-  /// Throws an exception if the API request fails or the response cannot be parsed.
+  /// Throws an exception if a request fails or its response cannot be parsed.
   Future<Map<String, AssetMarketInformation>> fetchCoinPrices(
     List<String> coinGeckoIds, {
     List<String> vsCurrencies = const <String>['usd'],
@@ -452,98 +457,101 @@ class CoinGeckoCexProvider implements ICoinGeckoProvider {
     });
   }
 
+  /// CoinGecko reads the date as a UTC day, and refuses a day that has not
+  /// begun in UTC, so a device ahead of UTC must not send its local date.
   String _formatDate(DateTime date) {
-    final day = date.day.toString().padLeft(2, '0');
-    final month = date.month.toString().padLeft(2, '0');
-    final year = date.year.toString();
+    final utc = date.toUtc();
+    final day = utc.day.toString().padLeft(2, '0');
+    final month = utc.month.toString().padLeft(2, '0');
+    final year = utc.year.toString();
 
     return '$year-$month-$day';
   }
 
-  /// Fetches prices from CoinGecko API.
-  /// The CoinGecko API is used as a fallback when the Komodo API is down.
+  /// The most ids one `/simple/price` request carries. CoinGecko caps the
+  /// ids per request, and this many keeps the URL to a few kilobytes.
+  static const _maxIdsPerRequest = 100;
+
+  /// Fetches current prices from `/simple/price`, [_maxIdsPerRequest] ids per
+  /// request, with each coin's 24-hour change and last update time.
   ///
-  /// The [coinGeckoIds] are the CoinGecko IDs of the coins to fetch prices for.
-  /// The [vsCurrencies] is a comma-separated list of currencies to compare to.
+  /// The prices are in the first of [vsCurrencies]. A coin with a null or
+  /// unparseable price is left out of the result; the others are kept.
   ///
-  /// Returns a map of coingecko IDs to their [AssetMarketInformation]s.
-  ///
-  /// Throws an error if the request fails.
+  /// Throws an [Exception] if a request fails.
   ///
   /// Example:
   /// ```dart
-  /// final prices = await cexPriceProvider.getCoinGeckoPrices(
-  ///  ['bitcoin', 'ethereum'],
-  /// );
+  /// final prices = await provider.fetchCoinPrices(['bitcoin', 'komodo']);
+  /// ```
   @override
   Future<Map<String, AssetMarketInformation>> fetchCoinPrices(
     List<String> coinGeckoIds, {
     List<String> vsCurrencies = const <String>['usd'],
   }) async {
-    final currencies = vsCurrencies.join(',');
-    coinGeckoIds.removeWhere((String id) => id.isEmpty);
-
-    final tickersUrl = Uri.https(baseUrl, '$apiVersion/simple/price', {
-      'ids': coinGeckoIds.join(','),
-      'vs_currencies': currencies,
-    });
-
-    final res = await http.get(tickersUrl);
-    final body = res.body;
-
-    // Check for HTTP errors first
-    if (res.statusCode != 200) {
-      _throwApiErrorOrException(res, 'price data fetch');
+    if (vsCurrencies.isEmpty) {
+      throw ArgumentError.value(vsCurrencies, 'vsCurrencies', 'is empty');
     }
-
-    final json = jsonDecode(body) as Map<String, dynamic>?;
-    if (json == null) {
-      throw Exception('Invalid response from CoinGecko API: empty response');
-    }
+    final vsCurrency = vsCurrencies.first.toLowerCase();
+    final ids = coinGeckoIds.where((id) => id.isNotEmpty).toSet().toList();
 
     final prices = <String, AssetMarketInformation>{};
-    json.forEach((String coingeckoId, dynamic pricesData) {
-      if (coingeckoId == 'test-coin') {
-        return;
+    for (final chunk in ids.slices(_maxIdsPerRequest)) {
+      final uri = Uri.https(baseUrl, '$apiVersion/simple/price', {
+        'ids': chunk.join(','),
+        'vs_currencies': vsCurrency,
+        'include_24hr_change': 'true',
+        'include_last_updated_at': 'true',
+      });
+
+      final response = await http.get(uri);
+      if (response.statusCode != 200) {
+        _throwApiErrorOrException(response, 'price data fetch');
       }
 
-      // TODO(Francois): map to multiple currencies, or only allow 1 vs currency
-      final price = (pricesData as Map<String, dynamic>)['usd'] as num?;
-
-      // Parse price with explicit error handling
-      Decimal parsedPrice;
-      final priceString = price?.toString() ?? '';
-
-      if (price == null || priceString.isEmpty) {
-        _logger.warning(
-          'CoinGecko API returned null or empty price for $coingeckoId',
-        );
-        throw Exception(
-          'Invalid price data for $coingeckoId: received null or empty value',
-        );
+      final json = jsonDecode(response.body) as Map<String, dynamic>;
+      for (final MapEntry(key: id, value: data) in json.entries) {
+        final info = _parseSimplePrice(id, data, vsCurrency);
+        if (info != null) prices[id] = info;
       }
-
-      final tempPrice = Decimal.tryParse(priceString);
-      if (tempPrice == null) {
-        _logger.warning(
-          'Failed to parse price "$priceString" for $coingeckoId as Decimal',
-        );
-        throw Exception(
-          'Invalid price data for $coingeckoId: could not parse '
-          '"$priceString" as decimal',
-        );
-      }
-
-      parsedPrice = tempPrice;
-
-      prices[coingeckoId] = AssetMarketInformation(
-        ticker: coingeckoId,
-        lastPrice: parsedPrice,
-      );
-    });
-
+    }
     return prices;
   }
+
+  /// One coin's entry in a `/simple/price` response, or null without a
+  /// usable price.
+  AssetMarketInformation? _parseSimplePrice(
+    String id,
+    Object? data,
+    String vsCurrency,
+  ) {
+    if (data is! Map<String, dynamic>) return null;
+    final price = _decimalOrNull(data[vsCurrency]);
+    if (price == null) {
+      _logger.fine('CoinGecko returned no usable $vsCurrency price for $id');
+      return null;
+    }
+
+    final updatedAt = data['last_updated_at'];
+    final change = _decimalOrNull(data['${vsCurrency}_24h_change']);
+    return AssetMarketInformation(
+      ticker: id,
+      lastPrice: price,
+      lastUpdatedTimestamp: updatedAt is num
+          ? DateTime.fromMillisecondsSinceEpoch(
+              updatedAt.toInt() * 1000,
+              isUtc: true,
+            )
+          : null,
+      priceProvider: CexDataProvider.coingecko,
+      // CoinGecko sends a null change for a coin whose data is stale.
+      change24h: change,
+      change24hProvider: change == null ? null : CexDataProvider.coingecko,
+    );
+  }
+
+  static Decimal? _decimalOrNull(Object? value) =>
+      value is num ? Decimal.tryParse(value.toString()) : null;
 
   /// Fetches the ohlc data for a specific currency.
   ///

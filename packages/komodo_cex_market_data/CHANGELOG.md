@@ -1,3 +1,43 @@
+## 0.3.0
+
+- Use provider-aware price history bounds, shared fetches, cache reuse and fallback.
+
+ - **FIX**(binance): price current values and 24h changes only from pairs
+   that trade now. A halted pair still allows spot trading, so Binance claimed
+   coins whose pairs had all stopped, such as KMD, failed every price lookup
+   for lack of a candle and reported the 24h change frozen at the halt.
+   History still uses a halted pair's older candles, and a coin whose USDT
+   pair is halted is priced from another stablecoin pair that trades.
+ - **FIX**(fallback): a rejected request (`ArgumentError`, `UnsupportedError`)
+   no longer counts toward a repository's backoff. The Komodo feed now
+   rejects a ticker its response leaves out, so a coin dropping out of the
+   feed no longer benches it for every other coin.
+ - **FEAT**(fallback): log at INFO when no repository supports an asset, at
+   most once an hour for each asset, quote and request type
+   (`unsupportedReportInterval`).
+ - **FIX**(coinpaprika): start history requests at the first UTC midnight the
+   plan accepts. CoinPaprika reads a date-only start as 00:00 UTC, so the
+   first 90-day batch of a year was always refused.
+ - **FIX**(coinpaprika): a 402 "not allowed in this plan" is a plan
+   limitation and any other 402 a rate limit. Errors are thrown as
+   `MarketDataApiException`, which `RepositoryFallbackMixin` backs off from
+   when rate limited. Failed history batches rethrow so transient gaps cannot
+   be mistaken for unavailable dates; a rate limit stops the remaining batches.
+ - **FIX**(fallback): try each healthy provider after health changes reorder
+   the list, and allow incomplete history results to continue to fallback.
+ - **FEAT**(coingecko): fetch current prices and 24h changes with one
+   `/simple/price` request for every coin looked up at about the same time,
+   instead of a `/history` and a `/coins/markets` request per coin. Answers are
+   reused for five minutes, a request also renews the coins looked up in the
+   last ten minutes, and a failed request is not repeated for five minutes.
+   `fetchCoinPrices` reads each coin on its own and sends at most 100 ids per
+   request.
+ - **FIX**(coingecko): refuse a current price CoinGecko last updated more than
+   an hour ago. CoinGecko keeps serving the last price of a coin it no longer
+   tracks, such as MCL's from May 2026.
+ - **FIX**(coingecko): ask `/history` for the UTC day of a date. A device ahead
+   of UTC asked for a day that had not begun in UTC, which CoinGecko refuses.
+
 ## 0.2.0 (2026-10-28)
 
  - **BREAKING** **PERF**(coinpaprika): use one bulk tickers response cached

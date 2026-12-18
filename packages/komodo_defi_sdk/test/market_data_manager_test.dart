@@ -1,9 +1,14 @@
+import 'dart:async';
+
 import 'package:decimal/decimal.dart';
 import 'package:komodo_cex_market_data/komodo_cex_market_data.dart';
 import 'package:komodo_defi_sdk/src/market_data/market_data_manager.dart';
 import 'package:komodo_defi_types/komodo_defi_types.dart';
+import 'package:logging/logging.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:test/test.dart';
+
+part 'market_data_manager_source_cases.dart';
 
 class MockPrimaryRepository extends Mock implements CexRepository {}
 
@@ -475,5 +480,7 @@ void main() {
 
       await manager.dispose();
     });
+
+    _sourceCases();
   });
 }

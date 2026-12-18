@@ -1,3 +1,7 @@
+## 2.3.0
+
+- Preserve Solana catalog metadata and support scoped catalog and custom-token storage.
+
 ## 2.2.0 (2026-10-28)
 
  - **CHORE**(deps): align SDK 0.9.0 workspace dependency constraints.

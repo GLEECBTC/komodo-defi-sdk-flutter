@@ -815,6 +815,22 @@ class FetchDefiApiStep extends BuildStep {
     _updateDocumentationIfExists();
   }
 
+  /// Requires the extracted bytes and provenance to match the pinned manifest.
+  Future<void> verifyExtractedArtifact(String platform) async {
+    final config = platformsConfig[platform];
+    if (config == null || config.isReleaseBlocked) {
+      throw StateError(
+        'The pinned manifest has no released $platform artifact.',
+      );
+    }
+    final destination = _getPlatformDestinationFolder(platform);
+    if (await _checkIfOutdated(platform, destination, config)) {
+      throw StateError(
+        'The extracted $platform artifact does not match the pinned manifest.',
+      );
+    }
+  }
+
   Future<void> updatePlatformWithProgress(String platform) async {
     if (_isTargetIphone() && platform != 'ios') {
       _log.info('Skipping build for $platform, since target is iOS');
@@ -1094,7 +1110,8 @@ class FetchDefiApiStep extends BuildStep {
     );
     final lastUpdatedFile = File(lastUpdatedFilePath);
 
-    if (!lastUpdatedFile.existsSync()) {
+    if (FileSystemEntity.typeSync(lastUpdatedFilePath, followLinks: false) !=
+        FileSystemEntityType.file) {
       return true;
     }
 

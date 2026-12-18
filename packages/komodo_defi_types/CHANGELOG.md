@@ -1,3 +1,9 @@
+## 0.8.0
+
+- Add typed Solana and SPL protocol data and wallet-scoped send intent and history models.
+- Add `KdfDesktopDataDirectory`, the per-user folders under `%LOCALAPPDATA%` and
+  `$XDG_DATA_HOME` where KDF keeps its data on Windows and Linux (#458).
+
 ## 0.7.0 (2026-10-28)
 
  - **CHORE**(deps): align SDK 0.9.0 workspace dependency constraints.

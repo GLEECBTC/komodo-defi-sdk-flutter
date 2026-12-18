@@ -76,7 +76,10 @@ void main() {
 
       await refreshAt(1810, () async {
         expect(await supportsKmd(), isFalse);
-        await expectLater(repository.getCoinFiatPrice(kmd), throwsException);
+        await expectLater(
+          repository.getCoinFiatPrice(kmd),
+          throwsUnsupportedError,
+        );
       });
     });
   });
