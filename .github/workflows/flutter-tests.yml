@@ -181,6 +181,7 @@ jobs:
           flutter test --no-pub --platform chrome --wasm --reporter expanded
           test/operations/kdf_operations_wasm_errors_test.dart
           test/operations/kdf_operations_wasm_diagnostics_test.dart
+          test/operations/kdf_operations_wasm_load_test.dart
 
       - name: Test nested authentication transitions in WebAssembly
         if: contains(steps.discover.outputs.packages, 'packages/komodo_defi_local_auth')
