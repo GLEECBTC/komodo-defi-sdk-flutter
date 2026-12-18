@@ -25,7 +25,10 @@ dependencies:
 
   intl: ^0.20.2
   komodo_defi_types: ^0.7.0
+  komodo_fiat_onramp: ^0.1.0
   mobile_scanner: ^7.0.0
+  url_launcher: ^6.3.1
+  web: ^1.1.0
 
 dev_dependencies:
   flutter_test:

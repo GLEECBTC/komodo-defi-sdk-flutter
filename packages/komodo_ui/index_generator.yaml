@@ -79,6 +79,7 @@ index_generator:
         DeFi-specific components and widgets
       include:
         - 'asset/**.dart'
+        - 'fiat_onramp/**.dart'
         - 'swap/**.dart'
         - 'transaction/**.dart'
         - 'wallet/**.dart'

@@ -1,0 +1,321 @@
+{
+ "response": [
+  {
+   "symbol": "ETH",
+   "coinId": "ethereum",
+   "address": "0x0000000000000000000000000000000000000000",
+   "isAllowed": true,
+   "isSuspended": false,
+   "network": {
+    "name": "ethereum",
+    "fiatCurrenciesNotSupported": [],
+    "chainId": "1"
+   },
+   "name": "Ethereum",
+   "decimals": 18,
+   "tokenType": "GENERAL",
+   "uniqueId": "ETHethereum"
+  },
+  {
+   "symbol": "BTC",
+   "coinId": "bitcoin",
+   "address": null,
+   "isAllowed": true,
+   "isSuspended": null,
+   "network": {
+    "name": "mainnet",
+    "fiatCurrenciesNotSupported": [],
+    "chainId": null
+   },
+   "name": "Bitcoin",
+   "decimals": 8,
+   "tokenType": "GENERAL",
+   "uniqueId": "BTCmainnet"
+  },
+  {
+   "symbol": "SOL",
+   "coinId": "solana",
+   "address": null,
+   "isAllowed": true,
+   "isSuspended": false,
+   "network": {
+    "name": "solana",
+    "fiatCurrenciesNotSupported": [],
+    "chainId": null
+   },
+   "name": "Solana",
+   "decimals": 9,
+   "tokenType": "GENERAL",
+   "uniqueId": "SOLsolana"
+  },
+  {
+   "symbol": "USDT",
+   "coinId": "tether",
+   "address": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+   "isAllowed": true,
+   "isSuspended": false,
+   "network": {
+    "name": "ethereum",
+    "fiatCurrenciesNotSupported": [],
+    "chainId": "1"
+   },
+   "name": "Tether",
+   "decimals": 6,
+   "tokenType": "GENERAL",
+   "uniqueId": "USDTethereum"
+  },
+  {
+   "symbol": "USDT",
+   "coinId": "tether",
+   "address": "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t",
+   "isAllowed": true,
+   "isSuspended": false,
+   "network": {
+    "name": "tron",
+    "fiatCurrenciesNotSupported": [],
+    "chainId": null
+   },
+   "name": "Tether",
+   "decimals": 6,
+   "tokenType": "GENERAL",
+   "uniqueId": "USDTtron"
+  },
+  {
+   "symbol": "TRX",
+   "coinId": "tron",
+   "address": null,
+   "isAllowed": true,
+   "isSuspended": null,
+   "network": {
+    "name": "mainnet",
+    "fiatCurrenciesNotSupported": [],
+    "chainId": null
+   },
+   "name": "TRON",
+   "decimals": 6,
+   "tokenType": "GENERAL",
+   "uniqueId": "TRXmainnet"
+  },
+  {
+   "symbol": "USDC",
+   "coinId": "usd-coin",
+   "address": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+   "isAllowed": true,
+   "isSuspended": false,
+   "network": {
+    "name": "solana",
+    "fiatCurrenciesNotSupported": [],
+    "chainId": null
+   },
+   "name": "USD Coin",
+   "decimals": 6,
+   "tokenType": "GENERAL",
+   "uniqueId": "USDCsolana"
+  },
+  {
+   "symbol": "USDT0",
+   "coinId": "usdt0",
+   "address": "0xb8ce59fc3717ada4c02eadf9682a9e934f625ebb",
+   "isAllowed": true,
+   "isSuspended": null,
+   "network": {
+    "name": "plasma",
+    "fiatCurrenciesNotSupported": [],
+    "chainId": null
+   },
+   "name": "USDT0",
+   "decimals": 6,
+   "tokenType": "GENERAL",
+   "uniqueId": "USDT0plasma"
+  },
+  {
+   "symbol": "ETH",
+   "coinId": "ethereum",
+   "address": "0x0000000000000000000000000000000000000000",
+   "isAllowed": true,
+   "isSuspended": false,
+   "network": {
+    "name": "arbitrum",
+    "fiatCurrenciesNotSupported": [],
+    "chainId": "42161"
+   },
+   "name": "Ethereum",
+   "decimals": 18,
+   "tokenType": "GENERAL",
+   "uniqueId": "ETHarbitrum"
+  },
+  {
+   "symbol": "ETH",
+   "coinId": "ethereum",
+   "address": "0xf8f8b6283d7fa5b672b530cbb84fcccb4ff8dc40f8176ef4544ddb1f1952ad07",
+   "isAllowed": true,
+   "isSuspended": false,
+   "network": {
+    "name": "fuel",
+    "fiatCurrenciesNotSupported": [],
+    "chainId": null
+   },
+   "name": "Ethereum",
+   "decimals": 9,
+   "tokenType": "GENERAL",
+   "uniqueId": "ETHfuel"
+  },
+  {
+   "symbol": "ETH",
+   "coinId": "ethereum",
+   "address": "0x0000000000000000000000000000000000000000",
+   "isAllowed": true,
+   "isSuspended": false,
+   "network": {
+    "name": "megaeth",
+    "fiatCurrenciesNotSupported": [],
+    "chainId": null
+   },
+   "name": "Ethereum",
+   "decimals": 18,
+   "tokenType": "GENERAL",
+   "uniqueId": "ETHmegaeth"
+  },
+  {
+   "symbol": "USDC",
+   "coinId": "usd-coin",
+   "address": "0xF1815bd50389c46847f0Bda824eC8da914045D14",
+   "isAllowed": true,
+   "isSuspended": false,
+   "network": {
+    "name": "apechain",
+    "fiatCurrenciesNotSupported": [],
+    "chainId": null
+   },
+   "name": "USD Coin",
+   "decimals": 6,
+   "tokenType": "GENERAL",
+   "uniqueId": "USDCapechain"
+  },
+  {
+   "symbol": "ETC",
+   "coinId": "ethereum-classic",
+   "address": null,
+   "isAllowed": true,
+   "isSuspended": null,
+   "network": {
+    "name": "mainnet",
+    "fiatCurrenciesNotSupported": [],
+    "chainId": null
+   },
+   "name": "Ethereum Classic",
+   "decimals": 18,
+   "tokenType": "GENERAL",
+   "uniqueId": "ETCmainnet"
+  },
+  {
+   "symbol": "ATOM",
+   "coinId": "cosmos",
+   "address": null,
+   "isAllowed": true,
+   "isSuspended": null,
+   "network": {
+    "name": "mainnet",
+    "fiatCurrenciesNotSupported": [],
+    "chainId": null
+   },
+   "name": "Cosmos",
+   "decimals": 6,
+   "tokenType": "GENERAL",
+   "uniqueId": "ATOMmainnet"
+  },
+  {
+   "symbol": "XAUT",
+   "coinId": "tether-gold",
+   "address": "0x68749665ff8d2d112fa859aa293f07a622782f38",
+   "isAllowed": true,
+   "isSuspended": null,
+   "network": {
+    "name": "ethereum",
+    "fiatCurrenciesNotSupported": [
+     {
+      "fiatCurrency": "USD",
+      "paymentMethod": "credit_debit_card"
+     },
+     {
+      "fiatCurrency": "USD",
+      "paymentMethod": "apple_pay"
+     },
+     {
+      "fiatCurrency": "USD",
+      "paymentMethod": "google_pay"
+     }
+    ],
+    "chainId": "1"
+   },
+   "name": "Tether Gold",
+   "decimals": 6,
+   "tokenType": "GENERAL",
+   "uniqueId": "XAUTethereum"
+  },
+  {
+   "symbol": "POL",
+   "coinId": "polygon-ecosystem-token",
+   "address": "0x0000000000000000000000000000000000000000",
+   "isAllowed": true,
+   "isSuspended": null,
+   "network": {
+    "name": "polygon",
+    "fiatCurrenciesNotSupported": [],
+    "chainId": "137"
+   },
+   "name": "Polygon Ecosystem Token",
+   "decimals": 18,
+   "tokenType": "GENERAL",
+   "uniqueId": "POLpolygon"
+  },
+  {
+   "symbol": "WETH",
+   "coinId": "weth",
+   "address": "0x7ceb23fd6bc0add59e62ac25578270cff1b9f619",
+   "isAllowed": true,
+   "isSuspended": null,
+   "network": {
+    "name": "polygon",
+    "fiatCurrenciesNotSupported": [],
+    "chainId": "137"
+   },
+   "name": "WETH",
+   "decimals": 18,
+   "tokenType": "GENERAL",
+   "uniqueId": "WETHpolygon"
+  },
+  {
+   "symbol": "SUSP",
+   "coinId": "ethereum",
+   "address": "0x0000000000000000000000000000000000000000",
+   "isAllowed": true,
+   "isSuspended": true,
+   "network": {
+    "name": "ethereum",
+    "fiatCurrenciesNotSupported": [],
+    "chainId": "1"
+   },
+   "name": "Ethereum",
+   "decimals": 18,
+   "tokenType": "GENERAL",
+   "uniqueId": "SUSPethereum"
+  },
+  {
+   "symbol": "NOPE",
+   "coinId": "ethereum",
+   "address": "0x0000000000000000000000000000000000000000",
+   "isAllowed": false,
+   "isSuspended": false,
+   "network": {
+    "name": "ethereum",
+    "fiatCurrenciesNotSupported": [],
+    "chainId": "1"
+   },
+   "name": "Ethereum",
+   "decimals": 18,
+   "tokenType": "GENERAL",
+   "uniqueId": "NOPEethereum"
+  }
+ ]
+}
