@@ -16,6 +16,26 @@ import 'package:mutex/mutex.dart';
 const _kdfAsstsPath = 'kdf';
 const _kdfJsBootstrapperPath = '$_kdfAsstsPath/res/kdflib_bootstrapper.js';
 
+/// The engine binary the bootstrapper's wasm-bindgen glue downloads. Only
+/// named in load failures: the browser's own error names no URL.
+const kdfWasmBinaryPath = '$_kdfAsstsPath/kdf/bin/kdflib_bg.wasm';
+
+/// The engine binary could not be downloaded or compiled, even after retries.
+final class KdfWasmLoadException implements Exception {
+  const KdfWasmLoadException({required this.attempts, required this.cause});
+
+  final int attempts;
+
+  /// What the last attempt failed with, often a bare `TypeError` from
+  /// `fetch` ("Load failed" in Safari, "Failed to fetch" in Chrome).
+  final Object cause;
+
+  @override
+  String toString() =>
+      'KdfWasmLoadException: could not load $kdfWasmBinaryPath after '
+      '$attempts attempts: $cause';
+}
+
 @js_interop.JS()
 extension type _KdfBootstrapperModule._(js_interop.JSObject _)
     implements js_interop.JSObject {
@@ -76,22 +96,40 @@ class KdfOperationsWasm implements IKdfOperations {
   }
 
   /// Injects a JS module so browser tests exercise the real transport boundary.
+  /// With [loaded] false the module's wasm is still to be initialised, as
+  /// right after the bootstrapper is imported.
   @visibleForTesting
   factory KdfOperationsWasm.withModule({
     required LocalConfig config,
     required js_interop.JSObject module,
     void Function(String)? logCallback,
-  }) => KdfOperationsWasm._(config)
+    bool loaded = true,
+    List<Duration> wasmLoadRetryDelays = defaultWasmLoadRetryDelays,
+  }) => KdfOperationsWasm._(config, wasmLoadRetryDelays)
     .._logger = logCallback
-    .._libraryLoaded = true
+    .._libraryLoaded = loaded
     .._kdfModule = _KdfWasmBindings._(module);
 
-  KdfOperationsWasm._(this._config);
+  KdfOperationsWasm._(
+    this._config, [
+    this._wasmLoadRetryDelays = defaultWasmLoadRetryDelays,
+  ]);
+
+  /// Waits before each new attempt to load the engine binary. The download is
+  /// tens of megabytes, so one dropped connection is the likely failure, and
+  /// the bootstrapper forgets a failed attempt: asking again downloads again.
+  static const defaultWasmLoadRetryDelays = [
+    Duration(seconds: 1),
+    Duration(seconds: 2),
+  ];
+
   final _startupLock = Mutex();
 
   final LocalConfig _config;
+  final List<Duration> _wasmLoadRetryDelays;
   bool _libraryLoaded = false;
   _KdfWasmBindings? _kdfModule;
+  Future<void>? _wasmLoad;
   void Function(String)? _logger;
 
   void _log(String message) {
@@ -359,10 +397,29 @@ class KdfOperationsWasm implements IKdfOperations {
         : throw Exception('Failed to load KDF library: functions not found');
   }
 
-  Future<void> _initWasm() async {
-    final initWasmPromise = _kdfModule?.initWasm();
-    if (initWasmPromise != null) {
-      await initWasmPromise.toDart;
+  /// Callers that find the wasm uninitialised share one load and its retries.
+  Future<void> _initWasm() =>
+      _wasmLoad ??= _loadWasm().whenComplete(() => _wasmLoad = null);
+
+  Future<void> _loadWasm() async {
+    for (var attempt = 1; ; attempt++) {
+      try {
+        final initWasmPromise = _kdfModule?.initWasm();
+        if (initWasmPromise != null) {
+          await initWasmPromise.toDart;
+        }
+        return;
+      } catch (error, stackTrace) {
+        if (attempt > _wasmLoadRetryDelays.length) {
+          _log('KDF WASM binary failed to load after $attempt attempts');
+          Error.throwWithStackTrace(
+            KdfWasmLoadException(attempts: attempt, cause: error),
+            stackTrace,
+          );
+        }
+        _log('KDF WASM binary failed to load; retrying');
+        await Future<void>.delayed(_wasmLoadRetryDelays[attempt - 1]);
+      }
     }
   }
 
