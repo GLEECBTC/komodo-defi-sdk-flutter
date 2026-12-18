@@ -25,6 +25,8 @@
    and bounds its waits for the process to exit. Its RPC, and event streaming
    from any local engine, connect directly to loopback, ignoring proxy
    configuration and redirects (#472).
+ - **FIX**(startup): before native KDF starts, raise the process's open-file
+   soft limit to 10240, capped at the hard limit and never lowered (#459).
  - **PERF**(startup): a native-library start checks RPC readiness at once,
    then every 50 ms for the first second and every 250 ms after that, instead
    of sleeping 500 ms before each check. A failed start returns at once
