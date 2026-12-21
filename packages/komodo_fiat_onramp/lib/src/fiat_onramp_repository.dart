@@ -63,9 +63,9 @@ class FiatOnrampRepository {
   /// The signed-in wallet's orders, followed until they end.
   final FiatOrderBook orders;
 
-  /// What each provider sold when last asked, so [offers] asks only those
-  /// that sell the asset.
-  final _soldBy = <String, Set<AssetId>>{};
+  /// Whether each provider sold each asset when last asked, so [offers]
+  /// skips only the providers known not to sell the asset.
+  final _sells = <String, Map<AssetId, bool>>{};
   List<FiatOffer>? _lastOffers;
 
   static final _log = Logger('FiatOnrampRepository');
@@ -96,7 +96,10 @@ class FiatOnrampRepository {
     final candidates = walletAssets.toList();
     final lists = await _fromEachProvider((provider) async {
       final sold = await provider.purchasableAssets(candidates);
-      _soldBy[provider.id] = {for (final asset in sold) asset.id};
+      final soldIds = {for (final asset in sold) asset.id};
+      _sells.putIfAbsent(provider.id, () => {}).addAll({
+        for (final asset in candidates) asset.id: soldIds.contains(asset.id),
+      });
       return sold;
     });
     final sold = {
@@ -176,8 +179,7 @@ class FiatOnrampRepository {
 
     final perProvider = await Future.wait([
       for (final provider in providers)
-        if (_soldBy[provider.id]?.contains(asset.id) ?? true)
-          quotesFrom(provider),
+        if (_sells[provider.id]?[asset.id] ?? true) quotesFrom(provider),
     ]);
     final offers = _ranked([
       for (final quotes in perProvider)

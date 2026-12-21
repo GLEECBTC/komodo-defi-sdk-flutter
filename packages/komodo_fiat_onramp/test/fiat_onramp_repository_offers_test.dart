@@ -145,6 +145,29 @@ void main() {
 
       expect(b.callsTo('paymentMethods'), ['paymentMethods EUR BTC']);
     });
+
+    test('keep what each provider sells when another asset is looked up '
+        'alone', () async {
+      a.sells = {btc.id};
+      b.sells = {registryAssets['ETH'].id};
+      await repository.purchasableAssets([btc, registryAssets['ETH']]);
+      await repository.purchasableAssets([registryAssets['ETH']]);
+
+      expect(_described(await offersFor('100')), [
+        'a/sepa 0.2 0',
+        'a/card 0.1 -0.5',
+      ]);
+      expect(b.callsTo('paymentMethods'), isEmpty);
+    });
+
+    test('ask a provider about an asset it was not asked about', () async {
+      b.sells = {registryAssets['ETH'].id};
+      await repository.purchasableAssets([registryAssets['ETH']]);
+
+      await offersFor('100');
+
+      expect(b.callsTo('paymentMethods'), ['paymentMethods EUR BTC']);
+    });
   });
 
   group('estimatedOffers', () {
