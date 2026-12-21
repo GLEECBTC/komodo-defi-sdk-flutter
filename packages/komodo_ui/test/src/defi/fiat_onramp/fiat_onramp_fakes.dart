@@ -97,9 +97,13 @@ class FakeProvider implements FiatOnrampProvider {
   /// The checkouts opened.
   final List<(FiatQuote, String)> checkouts = [];
 
-  /// The statuses [watchOrder] reports.
-  final StreamController<FiatOrderStatus> statuses =
-      StreamController<FiatOrderStatus>.broadcast();
+  /// What [watchOrder] reports for every order it follows.
+  final StreamController<FiatOrderUpdate> updates =
+      StreamController<FiatOrderUpdate>.broadcast();
+
+  /// Reports [status] for every order followed.
+  void report(FiatOrderStatus status) =>
+      updates.add(FiatOrderStatusReported(status));
 
   /// The checkout page every order opens.
   static final checkoutUrl = Uri.parse('https://checkout.example.com/order');
@@ -147,11 +151,12 @@ class FakeProvider implements FiatOnrampProvider {
       providerName: name,
       orderId: 'order-${checkouts.length}',
       url: checkoutUrl,
+      trackingRef: 'feed-${checkouts.length}',
     );
   }
 
   @override
-  Stream<FiatOrderStatus> watchOrder(FiatCheckout checkout) => statuses.stream;
+  Stream<FiatOrderUpdate> watchOrder(FiatOrder order) => updates.stream;
 }
 
 /// A wallet holding [assets], with one address each.

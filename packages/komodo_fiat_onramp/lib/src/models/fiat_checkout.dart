@@ -8,6 +8,7 @@ class FiatCheckout extends Equatable {
     required this.providerName,
     required this.orderId,
     required this.url,
+    required this.trackingRef,
   });
 
   /// The id of the provider that runs the checkout.
@@ -23,29 +24,21 @@ class FiatCheckout extends Equatable {
   /// within minutes, so it is opened at once and never stored.
   final Uri url;
 
+  /// The provider's reference for following the order, kept with it so that
+  /// following resumes after a restart. Unlike [url] it opens nothing, but
+  /// it reads the order's details, so it stays out of logs too.
+  final String trackingRef;
+
   @override
-  List<Object?> get props => [providerId, providerName, orderId, url];
+  List<Object?> get props => [
+    providerId,
+    providerName,
+    orderId,
+    url,
+    trackingRef,
+  ];
 
   // The URL carries a session that opens the order, so it stays out of logs.
   @override
   String toString() => 'FiatCheckout($providerId)';
-}
-
-/// Where an order stands, as its provider reports it.
-enum FiatOrderStatus {
-  /// The provider waits for the buyer to pay.
-  pendingPayment,
-
-  /// The payment is being processed or the crypto is on its way.
-  inProgress,
-
-  /// The provider has sent the crypto.
-  success,
-
-  /// The order ended without a purchase: it failed, expired, was cancelled
-  /// or was refunded.
-  failed;
-
-  /// Whether the order has ended.
-  bool get isFinal => this == success || this == failed;
 }

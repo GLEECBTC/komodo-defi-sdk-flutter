@@ -11,6 +11,7 @@ void main() {
   const strings = FiatOnrampStrings();
   late FakeProvider provider;
   late FakeLauncher launcher;
+  late FiatOnrampRepository repository;
 
   setUp(() {
     provider = FakeProvider();
@@ -22,8 +23,9 @@ void main() {
     bool signedIn = true,
     FiatSubmitWrapper? submitWrapper,
   }) async {
+    repository = FiatOnrampRepository(providers: [provider]);
     final bloc = FiatOnrampBloc(
-      repository: FiatOnrampRepository(providers: [provider]),
+      repository: repository,
       wallet: FakeWallet([btc, usdtTrc20]),
       preferences: FakePreferences(),
       initialAmount: '100',
@@ -44,16 +46,19 @@ void main() {
 
   // Part of closing a bloc runs on the real event loop, which a widget test
   // reaches only through runAsync, and a tear-down runs after the test stops
-  // driving time: each test closes its bloc at its end, yielding until done.
+  // driving time: each test closes its bloc and its repository at its end,
+  // yielding until done.
   Future<void> closeView(WidgetTester tester, FiatOnrampBloc bloc) async {
     await tester.pumpWidget(const SizedBox());
     var closed = false;
-    unawaited(bloc.close().then((_) => closed = true));
+    unawaited(
+      bloc.close().then((_) => repository.dispose()).then((_) => closed = true),
+    );
     for (var i = 0; i < 10 && !closed; i++) {
       await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       await tester.pump();
     }
-    expect(closed, isTrue, reason: 'the bloc closes');
+    expect(closed, isTrue, reason: 'the bloc and the repository close');
   }
 
   // The form is taller than the test window: scroll to what is tapped.
@@ -134,11 +139,11 @@ void main() {
     await settle(tester);
     expect(launcher.calls, ['prepare', open, open]);
 
-    provider.statuses.add(FiatOrderStatus.pendingPayment);
+    provider.report(FiatOrderStatus.pendingPayment);
     await settle(tester);
     expect(find.text(strings.openCheckout), findsOneWidget);
 
-    provider.statuses.add(FiatOrderStatus.inProgress);
+    provider.report(FiatOrderStatus.inProgress);
     await settle(tester);
     expect(find.text(strings.openCheckout), findsNothing);
     await closeView(tester, bloc);
@@ -149,11 +154,11 @@ void main() {
     await tapVisible(tester, continueButton());
     await settle(tester);
 
-    provider.statuses.add(FiatOrderStatus.inProgress);
+    provider.report(FiatOrderStatus.inProgress);
     await settle(tester);
     expect(find.text(strings.orderInProgress), findsOneWidget);
 
-    provider.statuses.add(FiatOrderStatus.success);
+    provider.report(FiatOrderStatus.success);
     await settle(tester);
     expect(find.text(strings.orderSucceeded), findsOneWidget);
 

@@ -37,7 +37,7 @@ final class FiatOnrampState extends Equatable {
     this.submitting = false,
     this.checkoutFailure,
     this.checkout,
-    this.orderStatus,
+    this.order,
   });
 
   /// Whether the currencies and assets have loaded.
@@ -92,11 +92,14 @@ final class FiatOnrampState extends Equatable {
   /// Why the last order could not be opened.
   final FiatOnrampFailure? checkoutFailure;
 
-  /// The open order's checkout page, which the host opens once.
+  /// The checkout page of the order this bloc opened last, which the host
+  /// opens once. Pages are never stored, so an order shown after a restart
+  /// has none.
   final FiatCheckout? checkout;
 
-  /// The open order's latest status, once the provider reports one.
-  final FiatOrderStatus? orderStatus;
+  /// The order shown: the newest one the buyer has not dismissed, as the
+  /// repository follows it.
+  final FiatOrder? order;
 
   /// The amount typed, or null when it isn't one.
   Decimal? get amount => parseFiatAmount(amountText);
@@ -153,7 +156,7 @@ final class FiatOnrampState extends Equatable {
     bool? submitting,
     FiatOnrampFailure? Function()? checkoutFailure,
     FiatCheckout? Function()? checkout,
-    FiatOrderStatus? Function()? orderStatus,
+    FiatOrder? Function()? order,
   }) => FiatOnrampState(
     catalogueStatus: catalogueStatus ?? this.catalogueStatus,
     fiats: fiats ?? this.fiats,
@@ -175,7 +178,7 @@ final class FiatOnrampState extends Equatable {
         ? this.checkoutFailure
         : checkoutFailure(),
     checkout: checkout == null ? this.checkout : checkout(),
-    orderStatus: orderStatus == null ? this.orderStatus : orderStatus(),
+    order: order == null ? this.order : order(),
   );
 
   @override
@@ -198,6 +201,6 @@ final class FiatOnrampState extends Equatable {
     submitting,
     checkoutFailure,
     checkout,
-    orderStatus,
+    order,
   ];
 }

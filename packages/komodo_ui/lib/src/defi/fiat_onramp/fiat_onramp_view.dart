@@ -189,13 +189,16 @@ class _FiatOnrampViewState extends State<FiatOnrampView> {
           strings: strings,
         );
       case FiatOnrampLoadStatus.ready:
-        if (state.checkout case final checkout?) {
+        if (state.order case final order?) {
+          final checkout = state.checkout;
           return FiatOrderPanel(
-            checkout: checkout,
-            status: state.orderStatus,
+            order: order,
             onBuyAgain: () => _bloc.add(const FiatOnrampOrderDismissed()),
-            // A tap lets the browser open the page it may have blocked.
-            onOpenCheckout: () => unawaited(_launcher.open(checkout.url)),
+            // A tap lets the browser open the page it may have blocked. Only
+            // an order opened on this visit still has its page.
+            onOpenCheckout: checkout?.orderId == order.id
+                ? () => unawaited(_launcher.open(checkout!.url))
+                : null,
             strings: strings,
           );
         }

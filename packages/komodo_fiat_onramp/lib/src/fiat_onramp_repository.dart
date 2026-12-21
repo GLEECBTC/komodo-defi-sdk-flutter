@@ -2,23 +2,32 @@ import 'dart:async';
 
 import 'package:decimal/decimal.dart';
 import 'package:komodo_defi_types/komodo_defi_types.dart';
+import 'package:komodo_fiat_onramp/src/host/fiat_onramp_host.dart';
 import 'package:komodo_fiat_onramp/src/models/fiat_checkout.dart';
 import 'package:komodo_fiat_onramp/src/models/fiat_currency.dart';
 import 'package:komodo_fiat_onramp/src/models/fiat_offer.dart';
 import 'package:komodo_fiat_onramp/src/models/fiat_onramp_failure.dart';
 import 'package:komodo_fiat_onramp/src/models/fiat_payment_method.dart';
+import 'package:komodo_fiat_onramp/src/orders/fiat_order_book.dart';
 import 'package:komodo_fiat_onramp/src/provider/fiat_onramp_provider.dart';
 import 'package:logging/logging.dart';
 
-/// The on-ramp providers a host offers, as one.
+/// The on-ramp providers a host offers, as one, and the orders placed
+/// through them.
+///
+/// A host creates one when it starts and keeps it: its [orders] follow each
+/// order placed through [createCheckout] until it ends, whatever page is
+/// open, and again after a restart.
 ///
 /// ```dart
-/// final onramp = FiatOnrampRepository(providers: [transak]);
+/// final onramp = FiatOnrampRepository(providers: [transak],
+///     orderStore: store, walletKeys: signedInWalletKeys);
 /// final assets = await onramp.purchasableAssets(walletAssets);
 /// final offers = await onramp.offers(fiat: usd, asset: assets.first,
 ///     amount: Decimal.fromInt(100));
 /// final checkout = await onramp.createCheckout(offer: offers.first,
 ///     address: receiveAddress);
+/// onramp.orders.watch().listen(print);
 /// ```
 ///
 /// A provider that fails is left out as long as another one answers. When
@@ -28,16 +37,31 @@ import 'package:logging/logging.dart';
 class FiatOnrampRepository {
   /// Creates a repository over [providers]. Currencies in
   /// [preferredFiatCodes] are listed first, in that order.
+  ///
+  /// Orders are kept in [orderStore], in memory by default, under the key
+  /// of the wallet signed in: [walletKeys] reports each, and null while none
+  /// is. A wallet's key must not change, across runs either. Without
+  /// [walletKeys], one list serves every wallet.
   FiatOnrampRepository({
     required List<FiatOnrampProvider> providers,
     this.preferredFiatCodes = const ['USD', 'EUR', 'GBP'],
-  }) : providers = List.unmodifiable(providers);
+    FiatOrderStore? orderStore,
+    Stream<String?>? walletKeys,
+  }) : providers = List.unmodifiable(providers),
+       orders = FiatOrderBook(
+         providers: providers,
+         store: orderStore,
+         walletKeys: walletKeys,
+       );
 
   /// The providers, in the order offers at equal prices are listed.
   final List<FiatOnrampProvider> providers;
 
   /// The currencies listed first.
   final List<String> preferredFiatCodes;
+
+  /// The signed-in wallet's orders, followed until they end.
+  final FiatOrderBook orders;
 
   /// What each provider sold when last asked, so [offers] asks only those
   /// that sell the asset.
@@ -165,7 +189,8 @@ class FiatOnrampRepository {
   }
 
   /// Opens an order for exactly what [offer] prices, delivered to [address],
-  /// and returns its checkout page. An estimate can't be bought.
+  /// and returns its checkout page. [orders] follows the order from then on.
+  /// An estimate can't be bought.
   Future<FiatCheckout> createCheckout({
     required FiatOffer offer,
     required String address,
@@ -174,30 +199,16 @@ class FiatOnrampRepository {
       throw ArgumentError.value(offer, 'offer', 'is an estimate');
     }
     final provider = _provider(offer.method.providerId);
-    return _ask(
+    final checkout = await _ask(
       provider,
       () => provider.createCheckout(quote: offer.quote, address: address),
     );
+    orders.open(checkout);
+    return checkout;
   }
 
-  /// The order's statuses until it ends. Its failures arrive on the stream.
-  Stream<FiatOrderStatus> watchOrder(FiatCheckout checkout) {
-    try {
-      final provider = _provider(checkout.providerId);
-      return provider
-          .watchOrder(checkout)
-          .transform(
-            StreamTransformer.fromHandlers(
-              handleError: (error, stackTrace, sink) => sink.addError(
-                _failureOf(provider, error, stackTrace),
-                stackTrace,
-              ),
-            ),
-          );
-    } on FiatOnrampFailure catch (failure, stackTrace) {
-      return Stream.error(failure, stackTrace);
-    }
-  }
+  /// Stops following orders. The repository is not used after this.
+  Future<void> dispose() => orders.dispose();
 
   FiatOnrampProvider _provider(String id) => providers.firstWhere(
     (provider) => provider.id == id,

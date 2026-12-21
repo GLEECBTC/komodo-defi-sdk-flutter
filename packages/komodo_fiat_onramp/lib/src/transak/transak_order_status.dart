@@ -1,4 +1,4 @@
-import 'package:komodo_fiat_onramp/src/models/fiat_checkout.dart';
+import 'package:komodo_fiat_onramp/src/models/fiat_order.dart';
 import 'package:logging/logging.dart';
 
 /// The order status for a Transak order [status].

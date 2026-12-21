@@ -129,12 +129,7 @@ final class _AddressesRequested extends FiatOnrampEvent {
   const _AddressesRequested();
 }
 
-/// Follows [checkout]'s order, or, when it is null, stops following one.
-final class _OrderWatchRequested extends FiatOnrampEvent {
-  const _OrderWatchRequested(this.checkout);
-
-  final FiatCheckout? checkout;
-
-  @override
-  List<Object?> get props => [checkout];
+/// Shows the wallet's orders as the repository follows them.
+final class _OrdersWatched extends FiatOnrampEvent {
+  const _OrdersWatched();
 }

@@ -282,6 +282,36 @@ void main() {
       );
     });
 
+    test('are asked for again once they are older than their lifetime: '
+        'Transak adds and drops currencies', () async {
+      var now = DateTime.utc(2026, 12, 21, 15);
+      final provider = transakOver(proxy, now: () => now);
+      final btc = registryAssets['BTC'];
+      await provider.fiatCurrencies();
+      await provider.purchasableAssets([btc]);
+
+      now = now.add(const Duration(minutes: 29));
+      await provider.fiatCurrencies();
+      await provider.purchasableAssets([btc]);
+      expect(
+        proxy.requestsTo(TransakFiatProvider.fiatCurrenciesEndpoint),
+        hasLength(1),
+      );
+
+      now = now.add(const Duration(minutes: 1));
+      await provider.fiatCurrencies();
+      await provider.purchasableAssets([btc]);
+
+      expect(
+        proxy.requestsTo(TransakFiatProvider.fiatCurrenciesEndpoint),
+        hasLength(2),
+      );
+      expect(
+        proxy.requestsTo(TransakFiatProvider.cryptoCurrenciesEndpoint),
+        hasLength(2),
+      );
+    });
+
     for (final (label, failing) in <(String, ProxyReply)>[
       ('an outage', (503, {'error': 'Transak is unreachable'})),
       ('an unreadable reply', (200, {'response': 'none'})),

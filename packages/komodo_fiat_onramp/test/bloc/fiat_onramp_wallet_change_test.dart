@@ -21,12 +21,21 @@ void main() {
   late OnrampMocks mocks;
 
   setUpAll(registerFallbacks);
-  setUp(() => mocks = OnrampMocks());
+  setUp(() {
+    mocks = OnrampMocks();
+    addTearDown(mocks.orders.dispose);
+  });
 
   /// A signed-in buyer ready to pay, whose checkout opens when the test
   /// completes [opening].
   Future<FiatOnrampBloc> submitting(Completer<FiatCheckout> opening) async {
-    when(mocks.createCheckout).thenAnswer((_) => opening.future);
+    // Like the repository, it records the order once the checkout opens.
+    when(mocks.createCheckout).thenAnswer(
+      (_) => opening.future.then((checkout) {
+        mocks.orders.open(checkout);
+        return checkout;
+      }),
+    );
     final bloc = mocks.bloc()
       ..add(const FiatOnrampStarted(signedIn: true))
       ..add(const FiatOnrampAmountChanged('100'));
@@ -38,7 +47,8 @@ void main() {
     return bloc;
   }
 
-  group('a checkout that opens after the wallet changed stays shut', () {
+  group('a checkout that opens after the wallet changed stays shut, and '
+      'its order is forgotten,', () {
     for (final signedIn in [true, false]) {
       final change = signedIn ? 'another wallet signs in' : 'it signs out';
       test('when $change', () async {
@@ -53,7 +63,9 @@ void main() {
         expect(bloc.state.submitting, isFalse);
         expect(bloc.state.checkout, isNull);
         expect(bloc.state.signedIn, signedIn);
-        verifyNever(() => mocks.repository.watchOrder(any()));
+        expect(bloc.state.order, isNull);
+        expect(mocks.orders.current, isEmpty);
+        expect(mocks.provider.feeds.single.hasListener, isFalse);
         await bloc.close();
       });
     }
@@ -113,7 +125,10 @@ void main() {
     await bloc.close();
   });
 
-  group('the order stops being followed when', () {
+  // The book decides what becomes of the order: these books keep one list
+  // for every wallet.
+  group('the bloc drops the checkout and leaves its order to the book '
+      'when', () {
     final ends = <String, FiatOnrampEvent>{
       'the buyer dismisses it': const FiatOnrampOrderDismissed(),
       'the wallet signs out': const FiatOnrampSignInChanged(signedIn: false),
@@ -126,13 +141,13 @@ void main() {
         opening.complete(checkout);
         await pumpEventQueue();
         expect(bloc.state.checkout, checkout);
-        expect(mocks.statuses.hasListener, isTrue);
+        expect(mocks.provider.feeds.single.hasListener, isTrue);
 
         bloc.add(end);
         await pumpEventQueue();
 
         expect(bloc.state.checkout, isNull);
-        expect(mocks.statuses.hasListener, isFalse);
+        expect(mocks.provider.feeds.single.hasListener, isTrue);
         await bloc.close();
       });
     }

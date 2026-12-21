@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:komodo_fiat_onramp/komodo_fiat_onramp.dart';
 import 'package:test/test.dart';
 
@@ -8,14 +9,17 @@ import 'fake_web_socket.dart';
 
 const _channel = 'partnerApiKey_8b2e1f04-4a3c-4d5e-9f60-718293a4b5c6';
 
-Map<String, Object?> _established() => {
+Map<String, Object?> _established({int activityTimeout = 120}) => {
   'event': 'pusher:connection_established',
-  'data': jsonEncode({'socket_id': '123.456', 'activity_timeout': 120}),
+  'data': jsonEncode({
+    'socket_id': '123.456',
+    'activity_timeout': activityTimeout,
+  }),
 };
 
-Map<String, Object?> _subscribed() => {
+Map<String, Object?> _subscribed({String channel = _channel}) => {
   'event': 'pusher_internal:subscription_succeeded',
-  'channel': _channel,
+  'channel': channel,
   'data': '{}',
 };
 
@@ -29,6 +33,9 @@ Map<String, Object?> _pusherError(int code) => {
   'event': 'pusher:error',
   'data': {'code': code, 'message': 'Pusher error $code'},
 };
+
+FiatOrderUpdate _status(FiatOrderStatus status) =>
+    FiatOrderStatusReported(status);
 
 /// What a stream delivered.
 class _Received<T> {
@@ -52,30 +59,24 @@ class _Received<T> {
 void main() {
   late FakeWebSocketConnector connector;
 
-  TransakOrderChannel newChannel({int maxReconnects = 5}) =>
-      TransakOrderChannel(
-        connect: connector.connect,
-        maxReconnects: maxReconnects,
-        reconnectDelay: Duration.zero,
-      );
+  TransakOrderChannel newChannel() =>
+      TransakOrderChannel(connect: connector.connect);
 
-  /// Listens to [channel] and lets Pusher establish the first connection.
-  Future<(_Received<String>, FakeWebSocket)> listenTo(
-    TransakOrderChannel channel,
-  ) async {
-    final received = _Received(channel.statuses(_channel));
+  _Received<FiatOrderUpdate> listen() =>
+      _Received<FiatOrderUpdate>(newChannel().follow(_channel));
+
+  /// Follows the order and lets Pusher establish the connection.
+  Future<(_Received<FiatOrderUpdate>, FakeWebSocket)> follow() async {
+    final received = listen();
     await pumpEventQueue();
-    final socket = connector.sockets.last..receive(_established());
+    final socket = connector.sockets.single..receive(_established());
     await pumpEventQueue();
     return (received, socket);
   }
 
-  setUp(() {
-    connector = FakeWebSocketConnector();
-  });
+  setUp(() => connector = FakeWebSocketConnector());
 
-  // A reader that is still running gives up once its sockets end and new
-  // ones are refused.
+  // Ends the connections a test left open, which stops their timers.
   tearDown(() async {
     connector.shutDown();
     await pumpEventQueue();
@@ -83,7 +84,7 @@ void main() {
 
   group('connecting', () {
     test("connects to Transak's Pusher app", () async {
-      _Received(newChannel().statuses(_channel));
+      listen();
       await pumpEventQueue();
 
       expect(connector.uris, [TransakOrderChannel.endpoint]);
@@ -95,7 +96,7 @@ void main() {
     });
 
     test('subscribes once Pusher has established the connection', () async {
-      final received = _Received(newChannel().statuses(_channel));
+      final received = listen();
       await pumpEventQueue();
       final socket = connector.sockets.single;
       expect(socket.sent, isEmpty);
@@ -112,8 +113,19 @@ void main() {
       expect(received.events, isEmpty);
     });
 
+    test('reports the feed open once the subscription succeeds', () async {
+      final (received, socket) = await follow();
+
+      socket
+        ..receive(_subscribed(channel: 'key_another-order'))
+        ..receive(_subscribed());
+      await pumpEventQueue();
+
+      expect(received.events, [const FiatOrderFeedOpened()]);
+    });
+
     test('answers pusher:ping with pusher:pong', () async {
-      final (_, socket) = await listenTo(newChannel());
+      final (_, socket) = await follow();
 
       socket
         ..receive({'event': 'pusher:ping', 'data': '{}'})
@@ -127,12 +139,12 @@ void main() {
 
   group('statuses', () {
     test('come from data sent as JSON text, as an object or nested under '
-        'data', () async {
-      final (received, socket) = await listenTo(newChannel());
+        'data, as the order statuses they name', () async {
+      final (received, socket) = await follow();
 
       socket
         ..receive(_orderEvent(jsonEncode({'id': 'o1', 'status': 'PROCESSING'})))
-        ..receive(_orderEvent({'status': 'PENDING_DELIVERY_FROM_TRANSAK'}))
+        ..receive(_orderEvent({'status': 'AWAITING_PAYMENT_FROM_USER'}))
         ..receive(
           _orderEvent({
             'event': 'ORDER_COMPLETED',
@@ -150,16 +162,16 @@ void main() {
       await pumpEventQueue();
 
       expect(received.events, [
-        'PROCESSING',
-        'PENDING_DELIVERY_FROM_TRANSAK',
-        'COMPLETED',
-        'FAILED',
+        _status(FiatOrderStatus.inProgress),
+        _status(FiatOrderStatus.pendingPayment),
+        _status(FiatOrderStatus.success),
+        _status(FiatOrderStatus.failed),
       ]);
       expect(received.errors, isEmpty);
     });
 
     test('ignore other channels', () async {
-      final (received, socket) = await listenTo(newChannel());
+      final (received, socket) = await follow();
 
       socket
         ..receive(
@@ -175,10 +187,9 @@ void main() {
     });
 
     test('skip frames on the channel that carry no status', () async {
-      final (received, socket) = await listenTo(newChannel());
+      final (received, socket) = await follow();
 
       socket
-        ..receive(_subscribed())
         ..receive(_orderEvent('{}'))
         ..receive(_orderEvent({'status': 3}))
         ..receive(_orderEvent('not json'))
@@ -187,7 +198,7 @@ void main() {
         ..receive(_orderEvent({'status': 'PROCESSING'}));
       await pumpEventQueue();
 
-      expect(received.events, ['PROCESSING']);
+      expect(received.events, [_status(FiatOrderStatus.inProgress)]);
       expect(received.errors, isEmpty);
       expect(received.isDone, isFalse);
     });
@@ -195,211 +206,196 @@ void main() {
 
   group('when the connection fails', () {
     for (final code in [4000, 4001, 4099]) {
-      test('stops for good on Pusher error $code', () async {
-        final (received, socket) = await listenTo(newChannel());
+      test('fails as refused on Pusher error $code, and closes', () async {
+        final (received, socket) = await follow();
 
         socket.receive(_pusherError(code));
         await pumpEventQueue();
 
+        expect(received.errors.single, isA<FiatOrderFeedRefused>());
         expect(received.isDone, isTrue);
-        expect(received.errors, isEmpty);
-        expect(connector.sockets, hasLength(1));
         expect(socket.isClosed, isTrue);
       });
     }
 
+    for (final code in [4000, 4099]) {
+      test('fails as refused when Pusher closes the connection with code '
+          '$code', () async {
+        final (received, socket) = await follow();
+
+        socket.end(code);
+        await pumpEventQueue();
+
+        expect(received.errors.single, isA<FiatOrderFeedRefused>());
+        expect(received.isDone, isTrue);
+      });
+    }
+
+    test('only ends when Pusher closes the connection with a code that '
+        'reconnecting fixes', () async {
+      final (received, socket) = await follow();
+
+      socket.end(4200);
+      await pumpEventQueue();
+
+      expect(received.errors, isEmpty);
+      expect(received.isDone, isTrue);
+    });
+
     test('reads a Pusher error whose data is JSON text', () async {
-      final (received, socket) = await listenTo(newChannel());
+      final (received, socket) = await follow();
 
       socket.receive({
         'event': 'pusher:error',
-        'data': jsonEncode({'code': 4003, 'message': 'App disabled'}),
+        'data': jsonEncode({'code': 4001, 'message': 'App disabled'}),
       });
       await pumpEventQueue();
 
-      expect(received.isDone, isTrue);
-      expect(connector.sockets, hasLength(1));
+      expect(received.errors.single, isA<FiatOrderFeedRefused>());
     });
 
-    test('keeps reading after a Pusher error that a reconnection fixes, and '
-        'reconnects once Pusher closes the connection', () async {
-      final (received, first) = await listenTo(newChannel());
+    test('keeps reading after a Pusher error that reconnecting fixes, until '
+        'Pusher closes the connection', () async {
+      final (received, socket) = await follow();
 
-      first
+      socket
         ..receive(_pusherError(4200))
         ..receive(_orderEvent({'status': 'PROCESSING'}));
       await pumpEventQueue();
-      expect(received.events, ['PROCESSING']);
-      expect(connector.sockets, hasLength(1));
-
-      first.end();
-      await pumpEventQueue();
-
-      expect(connector.sockets, hasLength(2));
-      expect(first.isClosed, isTrue);
+      expect(received.events, [_status(FiatOrderStatus.inProgress)]);
       expect(received.isDone, isFalse);
-    });
 
-    test('reconnects and subscribes again after the socket drops', () async {
-      final (received, first) = await listenTo(newChannel());
-
-      first.drop();
-      await pumpEventQueue();
-      expect(first.isClosed, isTrue);
-      expect(connector.uris, [
-        TransakOrderChannel.endpoint,
-        TransakOrderChannel.endpoint,
-      ]);
-
-      final second = connector.sockets.last
-        ..receive(_established())
-        ..receive(_orderEvent({'status': 'COMPLETED'}));
-      await pumpEventQueue();
-
-      expect(second.sent, [
-        {
-          'event': 'pusher:subscribe',
-          'data': {'channel': _channel},
-        },
-      ]);
-      expect(received.events, ['COMPLETED']);
-      expect(received.errors, isEmpty);
-    });
-
-    test('reconnects after a refused connection', () async {
-      connector = FakeWebSocketConnector(
-        (index) => index == 0 ? FakeWebSocket.refused() : FakeWebSocket(),
-      );
-      final received = _Received(newChannel().statuses(_channel));
-      await pumpEventQueue();
-
-      expect(connector.sockets, hasLength(2));
-      connector.sockets.last
-        ..receive(_established())
-        ..receive(_orderEvent({'status': 'PROCESSING'}));
-      await pumpEventQueue();
-
-      expect(received.events, ['PROCESSING']);
-      expect(received.errors, isEmpty);
-    });
-
-    test(
-      'ends without an error after maxReconnects failures in a row',
-      () async {
-        connector = FakeWebSocketConnector((_) => FakeWebSocket.refused());
-        final received = _Received(
-          newChannel(maxReconnects: 3).statuses(_channel),
-        );
-        await pumpEventQueue();
-
-        expect(received.isDone, isTrue);
-        expect(received.errors, isEmpty);
-        // The first connection and three reconnections.
-        expect(connector.sockets, hasLength(4));
-      },
-    );
-
-    test('reconnects five times by default', () async {
-      connector = FakeWebSocketConnector((_) => FakeWebSocket.refused());
-      final received = _Received(
-        TransakOrderChannel(
-          connect: connector.connect,
-          reconnectDelay: Duration.zero,
-        ).statuses(_channel),
-      );
-      await pumpEventQueue();
-
-      expect(received.isDone, isTrue);
-      expect(connector.sockets, hasLength(6));
-    });
-
-    test('counts a closed connection as a failure', () async {
-      final (received, first) = await listenTo(newChannel(maxReconnects: 1));
-
-      first.end();
-      await pumpEventQueue();
-      expect(connector.sockets, hasLength(2));
-      connector.sockets.last.end();
-      await pumpEventQueue();
-
-      expect(received.isDone, isTrue);
-      expect(connector.sockets, hasLength(2));
-    });
-
-    test('starts counting failures again after a subscription '
-        'succeeds', () async {
-      connector = FakeWebSocketConnector(
-        (index) => index == 1 ? FakeWebSocket() : FakeWebSocket.refused(),
-      );
-      final received = _Received(
-        newChannel(maxReconnects: 1).statuses(_channel),
-      );
-      await pumpEventQueue();
-      // The first connection was refused; the second is open.
-      expect(connector.sockets, hasLength(2));
-
-      connector.sockets[1]
-        ..receive(_established())
-        ..receive(_subscribed());
-      await pumpEventQueue();
-      connector.sockets[1].end();
-      await pumpEventQueue();
-
-      // Without the reset, the second failure in a row would have ended it
-      // here. With it, the channel reconnects once more.
-      expect(connector.sockets, hasLength(3));
-      expect(received.isDone, isTrue);
-      expect(received.errors, isEmpty);
-    });
-  });
-
-  group('closes', () {
-    test('every socket it gave up on', () async {
-      connector = FakeWebSocketConnector((_) => FakeWebSocket.refused());
-      _Received(newChannel(maxReconnects: 2).statuses(_channel));
-      await pumpEventQueue();
-
-      expect(connector.sockets, hasLength(3));
-      expect(connector.sockets.every((socket) => socket.isClosed), isTrue);
-    });
-
-    test('the socket when the listener cancels on a status', () async {
-      final channel = newChannel();
-      late final StreamSubscription<String> subscription;
-      subscription = channel.statuses(_channel).listen((_) {
-        unawaited(subscription.cancel());
-      });
-      await pumpEventQueue();
-      final socket = connector.sockets.single
-        ..receive(_established())
-        ..receive(_orderEvent({'status': 'COMPLETED'}));
-      await pumpEventQueue();
-
-      expect(socket.isClosed, isTrue);
-      expect(connector.sockets, hasLength(1));
-    });
-
-    test('the socket when the listener cancels while it waits for the next '
-        'status', () async {
-      final (received, socket) = await listenTo(newChannel());
-      socket.receive(_orderEvent({'status': 'PROCESSING'}));
-      await pumpEventQueue();
-
-      received.cancel();
-      await pumpEventQueue();
-
-      expect(socket.isClosed, isTrue);
-    });
-
-    test('for good: nothing reconnects after the listener cancels', () async {
-      final (received, socket) = await listenTo(newChannel());
-
-      received.cancel();
-      await pumpEventQueue();
-      // Pusher closes the connection after the listener has gone.
       socket.end();
       await pumpEventQueue();
 
+      expect(received.errors, isEmpty);
+      expect(received.isDone, isTrue);
+    });
+
+    test('fails with the cause when the socket drops, and ends', () async {
+      final (received, socket) = await follow();
+
+      socket.drop();
+      await pumpEventQueue();
+
+      expect(received.errors.single, isNot(isA<FiatOrderFeedRefused>()));
+      expect(received.isDone, isTrue);
+      expect(socket.isClosed, isTrue);
+    });
+
+    test('fails when the connection is refused', () async {
+      connector = FakeWebSocketConnector((_) => FakeWebSocket.refused());
+      final received = listen();
+      await pumpEventQueue();
+
+      expect(received.errors, hasLength(1));
+      expect(received.isDone, isTrue);
+    });
+
+    test(
+      "never opens a second connection: reopening is the caller's",
+      () async {
+        final (_, socket) = await follow();
+
+        socket.drop();
+        await pumpEventQueue();
+
+        expect(connector.sockets, hasLength(1));
+      },
+    );
+  });
+
+  group('a quiet connection', () {
+    /// Follows the order in [async], with Pusher's activity timeout at
+    /// [activityTimeout] seconds.
+    (_Received<FiatOrderUpdate>, FakeWebSocket) followIn(
+      FakeAsync async, {
+      required int activityTimeout,
+    }) {
+      final received = listen();
+      async.flushMicrotasks();
+      final socket = connector.sockets.single
+        ..receive(_established(activityTimeout: activityTimeout));
+      async.flushMicrotasks();
+      return (received, socket);
+    }
+
+    const ping = {'event': 'pusher:ping', 'data': <String, Object?>{}};
+
+    test('is pinged after the activity timeout Pusher named', () {
+      fakeAsync((async) {
+        final (_, socket) = followIn(async, activityTimeout: 60);
+
+        async.elapse(const Duration(seconds: 59));
+        expect(socket.sent, hasLength(1));
+        async.elapse(const Duration(seconds: 1));
+
+        expect(socket.sent.last, ping);
+      });
+    });
+
+    test('is not pinged while frames keep arriving', () {
+      fakeAsync((async) {
+        final (_, socket) = followIn(async, activityTimeout: 60);
+
+        for (var i = 0; i < 3; i++) {
+          async.elapse(const Duration(seconds: 50));
+          socket.receive(_orderEvent('{}'));
+          async.flushMicrotasks();
+        }
+
+        expect(socket.sent, hasLength(1));
+      });
+    });
+
+    test('stays open when the ping is answered', () {
+      fakeAsync((async) {
+        final (received, socket) = followIn(async, activityTimeout: 60);
+
+        async.elapse(const Duration(seconds: 60));
+        socket.receive({'event': 'pusher:pong', 'data': '{}'});
+        async.elapse(const Duration(seconds: 59));
+
+        expect(received.errors, isEmpty);
+        expect(received.isDone, isFalse);
+      });
+    });
+
+    test('is dropped when the ping goes unanswered', () {
+      fakeAsync((async) {
+        final (received, socket) = followIn(async, activityTimeout: 60);
+
+        async.elapse(const Duration(seconds: 60 + 29));
+        expect(received.isDone, isFalse);
+        async.elapse(const Duration(seconds: 1));
+
+        expect(received.errors.single, isA<TimeoutException>());
+        expect(received.isDone, isTrue);
+        expect(socket.isClosed, isTrue);
+      });
+    });
+  });
+
+  group('closes the socket', () {
+    test('when the listener cancels on a status', () async {
+      final (received, socket) = await follow();
+
+      socket.receive(_orderEvent({'status': 'PROCESSING'}));
+      await pumpEventQueue();
+      received.cancel();
+      await pumpEventQueue();
+
+      expect(socket.isClosed, isTrue);
+    });
+
+    test('when the listener cancels before Pusher answers', () async {
+      final received = listen();
+      await pumpEventQueue();
+
+      received.cancel();
+      await pumpEventQueue();
+
+      expect(connector.sockets.single.isClosed, isTrue);
       expect(connector.sockets, hasLength(1));
     });
   });

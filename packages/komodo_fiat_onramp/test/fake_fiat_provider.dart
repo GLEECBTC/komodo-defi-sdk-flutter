@@ -46,12 +46,11 @@ class FakeFiatProvider implements FiatOnrampProvider {
   /// The quote and address of each checkout opened.
   final List<(FiatQuote, String)> checkouts = [];
 
-  /// The checkouts watched.
-  final List<FiatCheckout> watched = [];
+  /// The order of each feed [watchOrder] opened, in order.
+  final List<FiatOrder> watched = [];
 
-  /// The statuses [watchOrder] reports.
-  final StreamController<FiatOrderStatus> statuses =
-      StreamController<FiatOrderStatus>();
+  /// Each feed [watchOrder] opened, in order, for the test to report on.
+  final List<StreamController<FiatOrderUpdate>> feeds = [];
 
   /// Its payment method [methodId].
   FiatPaymentMethod method(String methodId) =>
@@ -127,13 +126,16 @@ class FakeFiatProvider implements FiatOnrampProvider {
       providerName: name,
       orderId: 'order-${checkouts.length}',
       url: Uri.parse('https://checkout.example.com/$id'),
+      trackingRef: '$id-feed-${checkouts.length}',
     );
   }
 
   @override
-  Stream<FiatOrderStatus> watchOrder(FiatCheckout checkout) {
-    _record('watchOrder ${checkout.orderId}');
-    watched.add(checkout);
-    return statuses.stream;
+  Stream<FiatOrderUpdate> watchOrder(FiatOrder order) {
+    _record('watchOrder ${order.id}');
+    watched.add(order);
+    final feed = StreamController<FiatOrderUpdate>();
+    feeds.add(feed);
+    return feed.stream;
   }
 }

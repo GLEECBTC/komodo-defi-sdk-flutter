@@ -149,6 +149,7 @@ TransakFiatProvider transakOver(
   bool testMode = false,
   TransakOrderChannel? orderChannel,
   String Function()? newOrderId,
+  DateTime Function()? now,
 }) => TransakFiatProvider(
   proxy: FiatOnrampProxyConfig(
     baseUrl: Uri.parse('https://proxy.example.com'),
@@ -158,4 +159,5 @@ TransakFiatProvider transakOver(
   httpClient: proxy.client,
   orderChannel: orderChannel,
   newOrderId: newOrderId,
+  now: now,
 );

@@ -5,6 +5,7 @@ import 'package:komodo_defi_types/komodo_defi_types.dart';
 import 'package:komodo_fiat_onramp/komodo_fiat_onramp.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../fake_fiat_provider.dart';
 import '../fixtures.dart';
 
 /// A repository whose answers a test sets.
@@ -67,7 +68,14 @@ final FiatCheckout checkout = FiatCheckout(
   providerName: 'Transak',
   orderId: 'order-1',
   url: Uri.parse('https://global.transak.com?apiKey=key&sessionId=session'),
+  trackingRef: 'key_order-1',
 );
+
+/// When the orders in these tests are opened and reported on.
+final DateTime openedAt = DateTime.utc(2026, 12, 21, 15);
+
+/// The order opened at [checkout].
+FiatOrder get openedOrder => FiatOrder.opened(checkout, openedAt);
 
 /// A signed-in buyer about to pay [amountText] EUR for BTC with the best
 /// offer.
@@ -126,10 +134,12 @@ class OnrampMocks {
         asset: invocation.namedArguments[#asset]! as Asset,
       ),
     );
-    when(createCheckout).thenAnswer((_) async => checkout);
-    when(
-      () => repository.watchOrder(any()),
-    ).thenAnswer((_) => statuses.stream);
+    // Like the repository, opening a checkout records its order.
+    when(createCheckout).thenAnswer((_) async {
+      orders.open(checkout);
+      return checkout;
+    });
+    when(() => repository.orders).thenReturn(orders);
   }
 
   /// The repository.
@@ -141,9 +151,17 @@ class OnrampMocks {
   /// The preference store.
   final MockPreferences preferences = MockPreferences();
 
-  /// The statuses of the order the buyer opens.
-  final StreamController<FiatOrderStatus> statuses =
-      StreamController<FiatOrderStatus>();
+  /// The provider of the orders the buyer opens: [FakeFiatProvider.feeds]
+  /// reports on them.
+  final FakeFiatProvider provider = FakeFiatProvider('transak');
+
+  /// The repository's orders, followed through [provider]. Feeds reopen at
+  /// once and the clock stands at [openedAt].
+  late final FiatOrderBook orders = FiatOrderBook(
+    providers: [provider],
+    retry: const FiatRetryPolicy(first: Duration.zero),
+    now: () => openedAt,
+  );
 
   /// A call to [FiatOnrampRepository.estimatedOffers], for `when`.
   List<FiatOffer>? estimate() => repository.estimatedOffers(

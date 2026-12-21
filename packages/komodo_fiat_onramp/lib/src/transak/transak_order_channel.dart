@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:komodo_defi_types/komodo_defi_type_utils.dart';
+import 'package:komodo_fiat_onramp/src/provider/fiat_order_feed.dart';
+import 'package:komodo_fiat_onramp/src/transak/transak_order_status.dart';
 import 'package:logging/logging.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
@@ -14,8 +16,7 @@ class TransakOrderChannel {
   /// Creates a channel reader that opens sockets with [connect].
   TransakOrderChannel({
     WebSocketConnector? connect,
-    this.maxReconnects = 5,
-    this.reconnectDelay = const Duration(seconds: 2),
+    this.pongTimeout = const Duration(seconds: 30),
   }) : _connect = connect ?? WebSocketChannel.connect;
 
   /// Transak's Pusher app, in Pusher's `ap2` cluster.
@@ -24,98 +25,152 @@ class TransakOrderChannel {
     '?protocol=7&client=dart&version=1.0&flash=false',
   );
 
+  /// How long a ping on a quiet connection may go unanswered before the
+  /// connection counts as dropped.
+  final Duration pongTimeout;
+
   final WebSocketConnector _connect;
 
-  /// How many times in a row the channel reconnects before it gives up.
-  final int maxReconnects;
-
-  /// The wait before the first reconnection, which grows by itself after
-  /// each further failure.
-  final Duration reconnectDelay;
-
-  /// The order statuses Transak publishes on [channel],
-  /// `<apiKey>_<partnerOrderId>`.
+  /// The order's feed on [channel], `<apiKey>_<partnerOrderId>`, over one
+  /// connection.
   ///
-  /// A dropped connection is reopened, up to [maxReconnects] times in a row.
-  /// After that, or after an error Pusher says reconnecting won't fix, the
-  /// stream ends without an error, because a lost channel says nothing about
-  /// the payment. Cancelling the subscription closes the socket at once.
-  Stream<String> statuses(String channel) =>
+  /// It reports [FiatOrderFeedOpened] once subscribed, then each status
+  /// Transak publishes. When the connection drops, the stream fails with
+  /// the cause, or ends if Pusher closed it; reopening is the caller's. An
+  /// error Pusher says reconnecting won't fix fails it with
+  /// [FiatOrderFeedRefused]. A connection that goes quiet is pinged, and
+  /// dropped when the ping goes unanswered. Cancelling the subscription
+  /// closes the socket at once.
+  Stream<FiatOrderUpdate> follow(String channel) =>
       _ChannelReader(this, channel).stream;
 }
 
-/// Reads one channel for one listener, as [TransakOrderChannel.statuses]
+/// Reads one channel over one connection, as [TransakOrderChannel.follow]
 /// describes.
 class _ChannelReader {
   _ChannelReader(this._owner, this._channel);
 
   static final _log = Logger('TransakOrderChannel');
 
+  /// Pusher's default, used until the server names its own.
+  static const _defaultActivityTimeout = Duration(seconds: 120);
+
   final TransakOrderChannel _owner;
   final String _channel;
 
-  late final _controller = StreamController<String>(
-    onListen: () => unawaited(_follow()),
-    onCancel: () {
-      _cancelled = true;
-      // Closing the socket ends the wait for its next frame.
-      unawaited(_socket?.sink.close());
-    },
+  late final _controller = StreamController<FiatOrderUpdate>(
+    onListen: () => unawaited(_read()),
+    onCancel: _close,
   );
 
   WebSocketChannel? _socket;
-  var _cancelled = false;
-  var _gaveUp = false;
-  var _failures = 0;
+  Timer? _quiet;
+  Duration _activityTimeout = _defaultActivityTimeout;
+  var _pinged = false;
 
-  /// The statuses read from the channel.
-  Stream<String> get stream => _controller.stream;
+  /// The order's feed.
+  Stream<FiatOrderUpdate> get stream => _controller.stream;
 
-  bool get _done => _cancelled || _gaveUp;
-
-  Future<void> _follow() async {
-    while (!_done) {
-      await _readConnection();
-      if (_done || ++_failures > _owner.maxReconnects) break;
-      await Future<void>.delayed(_owner.reconnectDelay * _failures);
-    }
-    unawaited(_controller.close());
-  }
-
-  /// Reads one connection until it drops or is no longer needed.
-  Future<void> _readConnection() async {
+  Future<void> _read() async {
     final socket = _socket = _owner._connect(TransakOrderChannel.endpoint);
     try {
       await socket.ready;
+      _expectActivity();
       await for (final frame in socket.stream) {
+        if (_controller.isClosed) return;
+        _expectActivity();
         _handle(socket, _map(frame));
-        if (_done) break;
       }
-    } on Exception catch (error) {
-      if (!_cancelled) {
-        _log.warning('Transak order channel dropped: ${error.runtimeType}');
+      if (!_controller.isClosed) {
+        final code = socket.closeCode;
+        _log.info('Pusher closed the connection ($code)');
+        if (_refuses(code)) {
+          _fail(FiatOrderFeedRefused('Pusher closed the connection: $code'));
+        }
       }
-    } finally {
-      unawaited(socket.sink.close());
+    } on Object catch (error, stackTrace) {
+      _fail(error, stackTrace);
     }
+    _close();
   }
 
   void _handle(WebSocketChannel socket, JsonMap? message) {
+    final channel = message?['channel'];
+    final data = message?['data'];
     switch (message?['event']) {
       case 'pusher:connection_established':
-        _send(socket, 'pusher:subscribe', {'channel': _channel});
-      case 'pusher_internal:subscription_succeeded':
-        _failures = 0;
+        _onEstablished(socket, _map(data));
+      case 'pusher_internal:subscription_succeeded' when channel == _channel:
+        _controller.add(const FiatOrderFeedOpened());
       case 'pusher:ping':
         _send(socket, 'pusher:pong', const {});
       case 'pusher:error':
-        // Pusher's 4000-4099 errors say that reconnecting won't help.
-        final code = _map(message?['data'])?['code'];
-        _gaveUp = code is int && code >= 4000 && code < 4100;
-      case _ when message?['channel'] == _channel:
-        final status = _statusIn(message?['data']);
-        if (status != null && !_cancelled) _controller.add(status);
+        _onPusherError(_map(data));
+      case _ when channel == _channel:
+        if (_statusIn(data) case final status?) {
+          _controller.add(FiatOrderStatusReported(transakOrderStatus(status)));
+        }
     }
+  }
+
+  /// Keeps the activity timeout Pusher names for [connection], and
+  /// subscribes.
+  void _onEstablished(WebSocketChannel socket, JsonMap? connection) {
+    final timeout = connection?['activity_timeout'];
+    if (timeout is int && timeout > 0) {
+      _activityTimeout = Duration(seconds: timeout);
+      _expectActivity();
+    }
+    _send(socket, 'pusher:subscribe', {'channel': _channel});
+  }
+
+  /// Pusher closes the connection after an error, and a 4000-4099 code says
+  /// that reconnecting won't help.
+  void _onPusherError(JsonMap? error) {
+    final code = error?['code'];
+    if (_refuses(code)) {
+      _fail(FiatOrderFeedRefused('Pusher error $code'));
+      _close();
+    }
+  }
+
+  /// Whether Pusher's error or close [code] says reconnecting won't help.
+  static bool _refuses(Object? code) =>
+      code is int && code >= 4000 && code < 4100;
+
+  /// Waits for the next frame: a quiet connection is pinged once, then
+  /// dropped.
+  void _expectActivity() {
+    _pinged = false;
+    _quiet?.cancel();
+    _quiet = Timer(_activityTimeout, _onQuiet);
+  }
+
+  void _onQuiet() {
+    final socket = _socket;
+    if (socket == null || _controller.isClosed) return;
+    if (!_pinged) {
+      _pinged = true;
+      _send(socket, 'pusher:ping', const {});
+      _quiet = Timer(_owner.pongTimeout, _onQuiet);
+      return;
+    }
+    _fail(TimeoutException('Pusher did not answer a ping', _owner.pongTimeout));
+    _close();
+  }
+
+  void _fail(Object error, [StackTrace? stackTrace]) {
+    if (_controller.isClosed) return;
+    _log.warning('Transak order channel dropped: ${error.runtimeType}');
+    _controller.addError(error, stackTrace);
+  }
+
+  /// Closes the socket and ends the feed. Closing the socket also ends the
+  /// wait for its next frame.
+  void _close() {
+    _quiet?.cancel();
+    unawaited(_socket?.sink.close());
+    if (!_controller.isClosed) unawaited(_controller.close());
   }
 
   static void _send(WebSocketChannel socket, String event, JsonMap data) =>

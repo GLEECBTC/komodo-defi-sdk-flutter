@@ -9,11 +9,12 @@ import 'package:komodo_fiat_onramp/src/models/fiat_checkout.dart';
 import 'package:komodo_fiat_onramp/src/models/fiat_currency.dart';
 import 'package:komodo_fiat_onramp/src/models/fiat_offer.dart';
 import 'package:komodo_fiat_onramp/src/models/fiat_onramp_failure.dart';
+import 'package:komodo_fiat_onramp/src/models/fiat_order.dart';
 import 'package:komodo_fiat_onramp/src/models/fiat_payment_method.dart';
 import 'package:komodo_fiat_onramp/src/provider/fiat_onramp_provider.dart';
 import 'package:komodo_fiat_onramp/src/provider/fiat_onramp_proxy_client.dart';
+import 'package:komodo_fiat_onramp/src/provider/fiat_order_feed.dart';
 import 'package:komodo_fiat_onramp/src/transak/transak_order_channel.dart';
-import 'package:komodo_fiat_onramp/src/transak/transak_order_status.dart';
 import 'package:komodo_fiat_onramp/src/transak/transak_responses.dart';
 import 'package:logging/logging.dart';
 import 'package:uuid/uuid.dart';
@@ -35,9 +36,12 @@ class TransakFiatProvider implements FiatOnrampProvider {
     http.Client? httpClient,
     TransakOrderChannel? orderChannel,
     String Function()? newOrderId,
+    this.catalogueLifetime = const Duration(minutes: 30),
+    DateTime Function()? now,
   }) : _client = FiatOnrampProxyClient(proxy, httpClient: httpClient),
        _orderChannel = orderChannel ?? TransakOrderChannel(),
-       _newOrderId = newOrderId ?? const Uuid().v4;
+       _newOrderId = newOrderId ?? const Uuid().v4,
+       _now = now ?? DateTime.now;
 
   /// The proxy route for Transak.
   static const route = '/api/v1/transak';
@@ -65,12 +69,26 @@ class TransakFiatProvider implements FiatOnrampProvider {
   /// The domain or app id the checkout says it comes from.
   final String referrerDomain;
 
+  /// How long the fiat and crypto catalogues are kept once loaded. A host
+  /// keeps the provider as long as it runs, so they are loaded again after
+  /// this, to see what Transak has added or dropped.
+  final Duration catalogueLifetime;
+
   final FiatOnrampProxyClient _client;
   final TransakOrderChannel _orderChannel;
   final String Function() _newOrderId;
+  final DateTime Function() _now;
 
-  Future<List<TransakFiat>>? _fiats;
-  Future<List<FiatAssetListing>>? _listings;
+  late final _Catalogue<List<TransakFiat>> _fiats = _Catalogue(
+    () => _load(fiatCurrenciesEndpoint, TransakFiat.listFrom),
+    lifetime: catalogueLifetime,
+    now: _now,
+  );
+  late final _Catalogue<List<FiatAssetListing>> _listings = _Catalogue(
+    () => _load(cryptoCurrenciesEndpoint, transakListingsIn),
+    lifetime: catalogueLifetime,
+    now: _now,
+  );
 
   static final _log = Logger('TransakFiatProvider');
 
@@ -200,6 +218,8 @@ class TransakFiatProvider implements FiatOnrampProvider {
       providerName: name,
       orderId: orderId,
       url: url,
+      // Transak publishes the order's changes on this public channel.
+      trackingRef: '${url.queryParameters['apiKey']}_$orderId',
     );
   }
 
@@ -213,52 +233,18 @@ class TransakFiatProvider implements FiatOnrampProvider {
       (url.queryParameters['sessionId']?.isNotEmpty ?? false);
 
   @override
-  Stream<FiatOrderStatus> watchOrder(FiatCheckout checkout) {
-    final apiKey = checkout.url.queryParameters['apiKey'];
-    if (apiKey == null || apiKey.isEmpty) return const Stream.empty();
-    // A pipeline, not a generator, so that cancelling it reaches the channel
-    // at once.
-    return _orderChannel
-        .statuses('${apiKey}_${checkout.orderId}')
-        .map(transakOrderStatus)
-        .transform(_untilFinal);
-  }
+  Stream<FiatOrderUpdate> watchOrder(FiatOrder order) =>
+      _orderChannel.follow(order.trackingRef);
 
-  /// Ends the stream after the first final status, which closes the channel.
-  static final _untilFinal =
-      StreamTransformer<FiatOrderStatus, FiatOrderStatus>.fromHandlers(
-        handleData: (status, sink) {
-          sink.add(status);
-          if (status.isFinal) sink.close();
-        },
-      );
+  Future<List<TransakFiat>> _fiatCatalogue() => _fiats.value;
 
-  Future<List<TransakFiat>> _fiatCatalogue() => _fiats ??= _catalogue(
-    fiatCurrenciesEndpoint,
-    TransakFiat.listFrom,
-    forget: () => _fiats = null,
-  );
+  Future<List<FiatAssetListing>> _listingCatalogue() => _listings.value;
 
-  Future<List<FiatAssetListing>> _listingCatalogue() =>
-      _listings ??= _catalogue(
-        cryptoCurrenciesEndpoint,
-        transakListingsIn,
-        forget: () => _listings = null,
-      );
-
-  /// A catalogue, kept for the provider's life once loaded. A failed load is
-  /// forgotten, so the next call tries again.
-  Future<T> _catalogue<T>(
-    String endpoint,
-    T Function(JsonMap reply) parse, {
-    required void Function() forget,
-  }) => _client
-      .get(route, endpoint, providerId: id, readRefusal: transakRefusalIn)
-      .then((reply) => _parse(reply, parse))
-      .onError<Object>((error, stackTrace) {
-        forget();
-        Error.throwWithStackTrace(error, stackTrace);
-      });
+  /// The catalogue at [endpoint], read by [parse].
+  Future<T> _load<T>(String endpoint, T Function(JsonMap reply) parse) =>
+      _client
+          .get(route, endpoint, providerId: id, readRefusal: transakRefusalIn)
+          .then((reply) => _parse(reply, parse));
 
   /// Transak's listing of [asset].
   Future<FiatAssetListing> _listingFor(Asset asset) async {
@@ -274,5 +260,32 @@ class TransakFiatProvider implements FiatOnrampProvider {
       _log.warning('Transak sent a reply it could not read');
       throw FiatProviderUnavailable(providerId: id);
     }
+  }
+}
+
+/// A catalogue, loaded when first asked for and again once it is older than
+/// its lifetime. A load that fails is forgotten, so the next ask tries
+/// again.
+final class _Catalogue<T> {
+  _Catalogue(this._load, {required this._lifetime, required this._now});
+
+  final Future<T> Function() _load;
+  final Duration _lifetime;
+  final DateTime Function() _now;
+  Future<T>? _value;
+  DateTime _loadedAt = DateTime.utc(0);
+
+  Future<T> get value {
+    if (_value case final value?
+        when _now().difference(_loadedAt) < _lifetime) {
+      return value;
+    }
+    _loadedAt = _now();
+    late final Future<T> loading;
+    loading = _load().onError<Object>((error, stackTrace) {
+      if (identical(_value, loading)) _value = null;
+      Error.throwWithStackTrace(error, stackTrace);
+    });
+    return _value = loading;
   }
 }

@@ -11,13 +11,14 @@ const _outage = FiatProviderUnavailable(providerId: 'transak');
 const _orderId = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
 const _address = 'TJRabPrwbZy45sbavfcjinPJC18kjpRTv8';
 
-/// An order channel whose statuses the test publishes.
+/// An order channel whose updates the test publishes.
 class _FakeOrderChannel extends TransakOrderChannel {
   final List<String> channels = [];
-  final StreamController<String> published = StreamController<String>();
+  final StreamController<FiatOrderUpdate> published =
+      StreamController<FiatOrderUpdate>();
 
   @override
-  Stream<String> statuses(String channel) {
+  Stream<FiatOrderUpdate> follow(String channel) {
     channels.add(channel);
     return published.stream;
   }
@@ -76,7 +77,8 @@ void main() {
       expect(params['fiatAmount'], isA<num>());
     });
 
-    test('returns the checkout page for the order', () async {
+    test('returns the checkout page for the order, and the channel the '
+        'order is followed on', () async {
       final checkout = await transak.createCheckout(
         quote: quote,
         address: _address,
@@ -91,6 +93,7 @@ void main() {
           url: Uri.parse(
             'https://global.transak.com?apiKey=partner-key&sessionId=session-1',
           ),
+          trackingRef: 'partner-key_$_orderId',
         ),
       );
     });
@@ -242,43 +245,27 @@ void main() {
       );
     });
 
-    test('follows <apiKey>_<orderId> until a final status', () async {
+    test('follows the order on the channel its checkout named', () async {
       final checkout = await transak.createCheckout(
         quote: quote,
         address: _address,
       );
-      final statuses = <FiatOrderStatus>[];
-      final done = Completer<void>();
-      transak.watchOrder(checkout).listen(statuses.add, onDone: done.complete);
+      final order = FiatOrder.opened(checkout, DateTime.utc(2026, 12, 21));
+      final updates = <FiatOrderUpdate>[];
+      final feed = transak.watchOrder(order).listen(updates.add);
 
       orderChannel.published
-        ..add('AWAITING_PAYMENT_FROM_USER')
-        ..add('processing')
-        ..add('SOMETHING_NEW')
-        ..add('COMPLETED')
-        ..add('FAILED');
-      await done.future;
+        ..add(const FiatOrderFeedOpened())
+        ..add(const FiatOrderStatusReported(FiatOrderStatus.success));
+      await pumpEventQueue();
 
       expect(orderChannel.channels, ['partner-key_$_orderId']);
-      expect(statuses, [
-        FiatOrderStatus.pendingPayment,
-        FiatOrderStatus.inProgress,
-        FiatOrderStatus.inProgress,
-        FiatOrderStatus.success,
+      expect(updates, const [
+        FiatOrderFeedOpened(),
+        FiatOrderStatusReported(FiatOrderStatus.success),
       ]);
+      await feed.cancel();
       expect(orderChannel.published.hasListener, isFalse);
-    });
-
-    test('ends at once for a checkout page without an apiKey', () async {
-      final checkout = FiatCheckout(
-        providerId: 'transak',
-        providerName: 'Transak',
-        orderId: _orderId,
-        url: Uri.parse('https://global.transak.com?sessionId=s'),
-      );
-
-      expect(await transak.watchOrder(checkout).toList(), isEmpty);
-      expect(orderChannel.channels, isEmpty);
     });
   });
 }

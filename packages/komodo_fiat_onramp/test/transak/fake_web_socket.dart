@@ -38,8 +38,13 @@ class FakeWebSocket
   void drop() =>
       _incoming.addError(WebSocketChannelException('Connection lost'));
 
-  /// Closes the connection from the server's side.
-  void end() => unawaited(_incoming.close());
+  /// Closes the connection from the server's side, with [code] if given.
+  void end([int? code]) {
+    _closeCode = code;
+    unawaited(_incoming.close());
+  }
+
+  int? _closeCode;
 
   @override
   Stream<dynamic> get stream => _incoming.stream;
@@ -57,7 +62,7 @@ class FakeWebSocket
   String? get protocol => null;
 
   @override
-  int? get closeCode => null;
+  int? get closeCode => _closeCode;
 
   @override
   String? get closeReason => null;

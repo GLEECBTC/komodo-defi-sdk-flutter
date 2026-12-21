@@ -3,7 +3,9 @@ import 'package:komodo_defi_types/komodo_defi_types.dart';
 import 'package:komodo_fiat_onramp/src/models/fiat_checkout.dart';
 import 'package:komodo_fiat_onramp/src/models/fiat_currency.dart';
 import 'package:komodo_fiat_onramp/src/models/fiat_offer.dart';
+import 'package:komodo_fiat_onramp/src/models/fiat_order.dart';
 import 'package:komodo_fiat_onramp/src/models/fiat_payment_method.dart';
+import 'package:komodo_fiat_onramp/src/provider/fiat_order_feed.dart';
 
 /// An on-ramp provider that sells crypto for fiat.
 ///
@@ -48,14 +50,18 @@ abstract interface class FiatOnrampProvider {
   });
 
   /// Opens an order for exactly what [quote] prices, delivered to [address],
-  /// and returns its checkout page.
+  /// and returns its checkout page, with the reference [watchOrder] follows
+  /// the order by.
   Future<FiatCheckout> createCheckout({
     required FiatQuote quote,
     required String address,
   });
 
-  /// The order's statuses until it ends. The stream ends without an error
-  /// when the provider stops reporting, because that says nothing about the
-  /// payment.
-  Stream<FiatOrderStatus> watchOrder(FiatCheckout checkout);
+  /// The feed of [order]'s changes, found by its [FiatOrder.trackingRef].
+  ///
+  /// It reports [FiatOrderFeedOpened] once it listens, then each status the
+  /// provider reports. It fails, or ends, when it drops: the caller reopens
+  /// it, unless it failed with [FiatOrderFeedRefused]. Cancelling the
+  /// subscription closes it.
+  Stream<FiatOrderUpdate> watchOrder(FiatOrder order);
 }

@@ -3,24 +3,19 @@ import 'package:komodo_fiat_onramp/komodo_fiat_onramp.dart';
 import 'package:komodo_ui/src/defi/fiat_onramp/_fiat_onramp_card.dart';
 import 'package:komodo_ui/src/defi/fiat_onramp/fiat_onramp_strings.dart';
 
-/// How the order opened at [checkout] is going, with a way to buy again.
+/// How [order] is going, with a way to buy again.
 class FiatOrderPanel extends StatelessWidget {
-  /// Creates the panel for [checkout], at [status] once the provider has
-  /// reported one.
+  /// Creates the panel for [order].
   const FiatOrderPanel({
-    required this.checkout,
+    required this.order,
     required this.onBuyAgain,
     this.onOpenCheckout,
-    this.status,
     this.strings = const FiatOnrampStrings(),
     super.key,
   });
 
-  /// The order's checkout.
-  final FiatCheckout checkout;
-
-  /// The order's latest status.
-  final FiatOrderStatus? status;
+  /// The order, as the app follows it.
+  final FiatOrder order;
 
   /// Called to start a new purchase.
   final VoidCallback onBuyAgain;
@@ -37,11 +32,17 @@ class FiatOrderPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final status = order.status;
     final (icon, color, message) = switch (status) {
+      null when order.tracking == FiatOrderTracking.stopped => (
+        Icons.help_outline,
+        colors.primary,
+        strings.orderUnconfirmed(order.providerName),
+      ),
       null => (
         Icons.open_in_new,
         colors.primary,
-        strings.orderOpened(checkout.providerName),
+        strings.orderOpened(order.providerName),
       ),
       FiatOrderStatus.pendingPayment => (
         Icons.hourglass_top,
@@ -64,6 +65,14 @@ class FiatOrderPanel extends StatelessWidget {
         strings.orderFailed,
       ),
     };
+    final provider = order.providerName;
+    final note = switch (order.tracking) {
+      _ when !order.isOpen => null,
+      FiatOrderTracking.interrupted => strings.orderReconnecting(provider),
+      FiatOrderTracking.resumed => strings.orderMayBeOutOfDate(provider),
+      FiatOrderTracking.stopped => strings.orderNotTracked(provider),
+      FiatOrderTracking.connecting || FiatOrderTracking.live => null,
+    };
     return FiatOnrampCard(
       padding: const EdgeInsets.all(24),
       child: Column(
@@ -76,7 +85,17 @@ class FiatOrderPanel extends StatelessWidget {
             textAlign: TextAlign.center,
             style: theme.textTheme.titleMedium,
           ),
-          if (status == null || !status!.isFinal) ...[
+          if (note != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              note,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ],
+          if (order.isOpen && order.tracking != FiatOrderTracking.stopped) ...[
             const SizedBox(height: 16),
             const LinearProgressIndicator(),
           ],

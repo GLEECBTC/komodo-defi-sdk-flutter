@@ -12,6 +12,7 @@ import 'package:komodo_fiat_onramp/src/models/fiat_checkout.dart';
 import 'package:komodo_fiat_onramp/src/models/fiat_currency.dart';
 import 'package:komodo_fiat_onramp/src/models/fiat_offer.dart';
 import 'package:komodo_fiat_onramp/src/models/fiat_onramp_failure.dart';
+import 'package:komodo_fiat_onramp/src/models/fiat_order.dart';
 import 'package:komodo_fiat_onramp/src/models/fiat_payment_method.dart';
 import 'package:logging/logging.dart';
 
@@ -19,10 +20,12 @@ part 'fiat_onramp_event.dart';
 part 'fiat_onramp_state.dart';
 
 /// Buying crypto with fiat: choosing what to buy and how to pay, pricing it
-/// with each provider, and following the order the buyer opens.
+/// with each provider, and showing the order the buyer opened.
 ///
 /// The bloc holds no UI. When [FiatOnrampState.checkout] changes to a page,
-/// the host opens it in the platform browser, once.
+/// the host opens it in the platform browser, once. The repository, which
+/// outlives the bloc, follows the order: [FiatOnrampState.order] shows it as
+/// it changes, and again when a later bloc starts.
 class FiatOnrampBloc extends Bloc<FiatOnrampEvent, FiatOnrampState> {
   /// Creates the bloc. The amount field starts at [initialAmount], and
   /// prices follow a typed amount once typing pauses for `amountDebounce`.
@@ -45,10 +48,8 @@ class FiatOnrampBloc extends Bloc<FiatOnrampEvent, FiatOnrampState> {
     on<FiatOnrampOrderDismissed>(_onOrderDismissed);
     on<_OffersRequested>(_onOffersRequested, transformer: restartable());
     on<_AddressesRequested>(_onAddressesRequested, transformer: restartable());
-    on<_OrderWatchRequested>(
-      _onOrderWatchRequested,
-      transformer: restartable(),
-    );
+    on<_OrdersWatched>(_onOrdersWatched);
+    add(const _OrdersWatched());
   }
 
   final FiatOnrampRepository _repository;
@@ -124,7 +125,8 @@ class FiatOnrampBloc extends Bloc<FiatOnrampEvent, FiatOnrampState> {
     if (!event.signedIn && !state.signedIn) return;
     _signInGeneration++;
     // Signing out, or in as another wallet, ends what was the last wallet's:
-    // its addresses and its order.
+    // its addresses and its checkout. The repository shows the next wallet's
+    // orders.
     emit(
       state.copyWith(
         signedIn: event.signedIn,
@@ -133,10 +135,8 @@ class FiatOnrampBloc extends Bloc<FiatOnrampEvent, FiatOnrampState> {
         address: () => null,
         checkout: () => null,
         checkoutFailure: () => null,
-        orderStatus: () => null,
       ),
     );
-    add(const _OrderWatchRequested(null));
     if (event.signedIn) add(const _AddressesRequested());
   }
 
@@ -356,7 +356,6 @@ class FiatOnrampBloc extends Bloc<FiatOnrampEvent, FiatOnrampState> {
         submitting: true,
         checkoutFailure: () => null,
         checkout: () => null,
-        orderStatus: () => null,
       ),
     );
     try {
@@ -364,16 +363,16 @@ class FiatOnrampBloc extends Bloc<FiatOnrampEvent, FiatOnrampState> {
         offer: offer,
         address: address.address,
       );
-      if (emit.isDone) return;
-      if (generation != _signInGeneration) {
-        // The wallet signed out, or another signed in, while the order
-        // opened. Its page pays into the last wallet's address, so it stays
-        // shut.
-        emit(state.copyWith(submitting: false));
+      if (emit.isDone || generation != _signInGeneration) {
+        // The page closed, or the wallet signed out or another signed in,
+        // while the order opened. Its page never reaches the buyer, and
+        // would pay into the last wallet's address, so its order is
+        // forgotten.
+        unawaited(_repository.orders.forget(checkout.orderId));
+        if (!emit.isDone) emit(state.copyWith(submitting: false));
         return;
       }
       emit(state.copyWith(submitting: false, checkout: () => checkout));
-      add(_OrderWatchRequested(checkout));
     } on FiatOnrampFailure catch (failure) {
       if (emit.isDone) return;
       emit(
@@ -392,33 +391,24 @@ class FiatOnrampBloc extends Bloc<FiatOnrampEvent, FiatOnrampState> {
     FiatOnrampOrderDismissed event,
     Emitter<FiatOnrampState> emit,
   ) {
-    emit(
-      state.copyWith(
-        checkout: () => null,
-        checkoutFailure: () => null,
-        orderStatus: () => null,
-      ),
-    );
-    add(const _OrderWatchRequested(null));
+    // The repository keeps following an open order; the buyer just no
+    // longer sees it.
+    if (state.order case final order?) {
+      unawaited(_repository.orders.dismiss(order.id));
+    }
+    emit(state.copyWith(checkout: () => null, checkoutFailure: () => null));
   }
 
-  Future<void> _onOrderWatchRequested(
-    _OrderWatchRequested event,
+  /// Shows the newest order the buyer has not dismissed, for as long as the
+  /// bloc lives.
+  Future<void> _onOrdersWatched(
+    _OrdersWatched event,
     Emitter<FiatOnrampState> emit,
-  ) async {
-    final checkout = event.checkout;
-    // restartable() has already stopped the last order's watch.
-    if (checkout == null) return;
-    await emit.forEach<FiatOrderStatus>(
-      _repository.watchOrder(checkout),
-      // A status for an order the buyer has moved on from changes nothing.
-      onData: (status) => state.checkout == checkout
-          ? state.copyWith(orderStatus: () => status)
-          : state,
-      // A lost channel says nothing about the payment.
-      onError: (error, stackTrace) => state,
-    );
-  }
+  ) => emit.forEach<List<FiatOrder>>(
+    _repository.orders.watch(),
+    onData: (orders) =>
+        state.copyWith(order: () => _find(orders, (o) => !o.dismissed)),
+  );
 
   /// The offer for the payment method the buyer chose, if it is still
   /// offered, or else the best offer.

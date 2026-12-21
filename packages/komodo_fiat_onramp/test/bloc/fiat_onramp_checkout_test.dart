@@ -19,7 +19,26 @@ void main() {
   late OnrampMocks mocks;
 
   setUpAll(registerFallbacks);
-  setUp(() => mocks = OnrampMocks());
+  setUp(() {
+    mocks = OnrampMocks();
+    addTearDown(mocks.orders.dispose);
+  });
+
+  /// A bloc that can submit: signed in, with 100 EUR of BTC priced.
+  Future<FiatOnrampBloc> readyBloc() async {
+    final bloc = mocks.bloc()
+      ..add(const FiatOnrampStarted(signedIn: true))
+      ..add(const FiatOnrampAmountChanged('100'));
+    await pumpEventQueue();
+    expect(bloc.state.canSubmit, isTrue);
+    return bloc;
+  }
+
+  /// Reports [update] on the newest feed of the order.
+  Future<void> report(FiatOrderUpdate update) async {
+    mocks.provider.feeds.last.add(update);
+    await pumpEventQueue();
+  }
 
   group('canSubmit', () {
     test('is true for a real quote of the amount on screen, with an address, '
@@ -99,32 +118,43 @@ void main() {
 
   group('submitting', () {
     blocTest<FiatOnrampBloc, FiatOnrampState>(
-      'opens a checkout for the selected offer and address, then follows '
-      'the order',
+      'opens a checkout for the selected offer and address, then shows the '
+      'order as it is followed',
       build: () => mocks.bloc(),
       seed: readyState,
       act: (bloc) async {
         bloc.add(const FiatOnrampSubmitted());
         await pumpEventQueue();
-        mocks.statuses
-          ..add(FiatOrderStatus.pendingPayment)
-          ..add(FiatOrderStatus.inProgress)
-          ..add(FiatOrderStatus.success);
-      },
-      wait: _wait,
-      expect: () => [
-        readyState().copyWith(submitting: true),
-        readyState().copyWith(checkout: () => checkout),
+        await report(const FiatOrderFeedOpened());
         for (final status in [
           FiatOrderStatus.pendingPayment,
           FiatOrderStatus.inProgress,
           FiatOrderStatus.success,
-        ])
-          readyState().copyWith(
-            checkout: () => checkout,
-            orderStatus: () => status,
+        ]) {
+          await report(FiatOrderStatusReported(status));
+        }
+      },
+      wait: _wait,
+      expect: () {
+        final live = openedOrder.followed(FiatOrderTracking.live);
+        FiatOnrampState showing(FiatOrder order) => readyState().copyWith(
+          checkout: () => checkout,
+          order: () => order,
+        );
+        return [
+          readyState().copyWith(submitting: true),
+          readyState().copyWith(checkout: () => checkout),
+          showing(openedOrder),
+          showing(live),
+          showing(live.reported(FiatOrderStatus.pendingPayment, openedAt)),
+          showing(live.reported(FiatOrderStatus.inProgress, openedAt)),
+          showing(
+            live
+                .reported(FiatOrderStatus.success, openedAt)
+                .followed(FiatOrderTracking.stopped),
           ),
-      ],
+        ];
+      },
       verify: (_) {
         verify(
           () => mocks.repository.createCheckout(
@@ -132,7 +162,8 @@ void main() {
             address: 'BTC-receive-1',
           ),
         ).called(1);
-        verify(() => mocks.repository.watchOrder(checkout)).called(1);
+        expect(mocks.provider.watched, [openedOrder]);
+        expect(mocks.provider.feeds.single.hasListener, isFalse);
       },
     );
 
@@ -197,97 +228,95 @@ void main() {
         readyState().copyWith(submitting: true),
         readyState().copyWith(checkoutFailure: () => _refusal),
       ],
-      verify: (_) => verifyNever(() => mocks.repository.watchOrder(any())),
+      verify: (_) => expect(mocks.orders.current, isEmpty),
     );
 
-    blocTest<FiatOnrampBloc, FiatOnrampState>(
-      'ignores a status for a checkout the buyer dismissed',
-      build: () => mocks.bloc(),
-      seed: readyState,
-      act: (bloc) async {
-        bloc.add(const FiatOnrampSubmitted());
-        await pumpEventQueue();
-        bloc.add(const FiatOnrampOrderDismissed());
-        await pumpEventQueue();
-        mocks.statuses.add(FiatOrderStatus.success);
-      },
-      wait: _wait,
-      expect: () => [
-        readyState().copyWith(submitting: true),
-        readyState().copyWith(checkout: () => checkout),
-        readyState(),
-      ],
-    );
+    test('dismissing an open order hides it while it is still followed, '
+        'until it ends', () async {
+      final bloc = await readyBloc();
+      bloc.add(const FiatOnrampSubmitted());
+      await pumpEventQueue();
+      expect(bloc.state.order, openedOrder);
 
-    blocTest<FiatOnrampBloc, FiatOnrampState>(
-      'keeps following the order after the order channel errs',
-      build: () => mocks.bloc(),
-      seed: readyState,
-      act: (bloc) async {
-        bloc.add(const FiatOnrampSubmitted());
-        await pumpEventQueue();
-        mocks.statuses
-          ..addError(StateError('channel lost'))
-          ..add(FiatOrderStatus.success);
-      },
-      wait: _wait,
-      errors: () => isEmpty,
-      expect: () => [
-        readyState().copyWith(submitting: true),
-        readyState().copyWith(checkout: () => checkout),
-        readyState().copyWith(
-          checkout: () => checkout,
-          orderStatus: () => FiatOrderStatus.success,
-        ),
-      ],
-    );
+      bloc.add(const FiatOnrampOrderDismissed());
+      await pumpEventQueue();
 
-    test('stops following an order once the buyer opens another', () async {
-      final first = StreamController<FiatOrderStatus>();
-      final second = StreamController<FiatOrderStatus>();
+      expect(bloc.state.order, isNull);
+      expect(bloc.state.checkout, isNull);
+      expect(mocks.orders.current.single.dismissed, isTrue);
+      expect(mocks.provider.feeds.single.hasListener, isTrue);
+
+      await report(const FiatOrderStatusReported(FiatOrderStatus.success));
+      expect(bloc.state.order, isNull);
+      expect(mocks.orders.current, isEmpty);
+      await bloc.close();
+    });
+
+    test('shows the order as reconnecting while its feed is down, and as '
+        'possibly out of date once it is back', () async {
+      final bloc = await readyBloc();
+      bloc.add(const FiatOnrampSubmitted());
+      await pumpEventQueue();
+      await report(const FiatOrderFeedOpened());
+      final shown = <FiatOrderTracking?>[];
+      final watching = bloc.stream.listen(
+        (state) => shown.add(state.order?.tracking),
+      );
+
+      mocks.provider.feeds.last.addError(StateError('channel lost'));
+      await pumpEventQueue();
+      await report(const FiatOrderFeedOpened());
+      await report(const FiatOrderStatusReported(FiatOrderStatus.success));
+
+      expect(shown, [
+        FiatOrderTracking.interrupted,
+        FiatOrderTracking.resumed,
+        FiatOrderTracking.stopped,
+      ]);
+      expect(bloc.state.order?.status, FiatOrderStatus.success);
+      expect(mocks.provider.feeds, hasLength(2));
+      await watching.cancel();
+      await bloc.close();
+    });
+
+    test('buying again after dismissing an open order shows the new order, '
+        'and both are followed beyond the bloc', () async {
       final secondCheckout = FiatCheckout(
         providerId: 'transak',
         providerName: 'Transak',
         orderId: 'order-2',
         url: checkout.url,
+        trackingRef: 'key_order-2',
       );
       final checkouts = [checkout, secondCheckout];
-      when(mocks.createCheckout).thenAnswer((_) async => checkouts.removeAt(0));
-      when(() => mocks.repository.watchOrder(checkout)).thenAnswer(
-        (_) => first.stream,
-      );
-      when(() => mocks.repository.watchOrder(secondCheckout)).thenAnswer(
-        (_) => second.stream,
-      );
-      final bloc = mocks.bloc()
-        ..add(const FiatOnrampStarted(signedIn: true))
-        ..add(const FiatOnrampAmountChanged('100'));
-      await pumpEventQueue();
-      expect(bloc.state.canSubmit, isTrue);
+      when(mocks.createCheckout).thenAnswer((_) async {
+        final next = checkouts.removeAt(0);
+        mocks.orders.open(next);
+        return next;
+      });
+      final bloc = await readyBloc();
 
       bloc.add(const FiatOnrampSubmitted());
       await pumpEventQueue();
-      expect(first.hasListener, isTrue);
-      bloc
-        ..add(const FiatOnrampOrderDismissed())
-        ..add(const FiatOnrampSubmitted());
+      bloc.add(const FiatOnrampOrderDismissed());
+      await pumpEventQueue();
+      bloc.add(const FiatOnrampSubmitted());
       await pumpEventQueue();
 
       expect(bloc.state.checkout, secondCheckout);
-      expect(first.hasListener, isFalse);
-      expect(second.hasListener, isTrue);
+      expect(bloc.state.order?.id, 'order-2');
       await bloc.close();
-      expect(second.hasListener, isFalse);
+      expect(mocks.provider.feeds.map((feed) => feed.hasListener), [
+        true,
+        true,
+      ]);
     });
   });
 
   blocTest<FiatOnrampBloc, FiatOnrampState>(
-    'signing out drops the receive addresses and the order',
+    'signing out drops the receive addresses and the checkout',
     build: () => mocks.bloc(),
-    seed: () => readyState().copyWith(
-      checkout: () => checkout,
-      orderStatus: () => FiatOrderStatus.inProgress,
-    ),
+    seed: () => readyState().copyWith(checkout: () => checkout),
     act: (bloc) => bloc.add(const FiatOnrampSignInChanged(signedIn: false)),
     wait: _wait,
     expect: () => [
@@ -308,9 +337,16 @@ void main() {
     expect: () => [readyState()],
   );
 
-  test('closing while a checkout opens raises nothing', () async {
+  test('closing while a checkout opens forgets its order, which nobody '
+      'will pay, and raises nothing', () async {
     final opening = Completer<FiatCheckout>();
-    when(mocks.createCheckout).thenAnswer((_) => opening.future);
+    // Like the repository, it records the order once the checkout opens.
+    when(mocks.createCheckout).thenAnswer(
+      (_) => opening.future.then((checkout) {
+        mocks.orders.open(checkout);
+        return checkout;
+      }),
+    );
     final bloc = mocks.bloc()
       ..add(const FiatOnrampStarted(signedIn: true))
       ..add(const FiatOnrampAmountChanged('100'));
@@ -324,6 +360,7 @@ void main() {
     opening.complete(checkout);
     await pumpEventQueue();
 
-    verifyNever(() => mocks.repository.watchOrder(any()));
+    expect(mocks.orders.current, isEmpty);
+    expect(mocks.provider.feeds.single.hasListener, isFalse);
   });
 }

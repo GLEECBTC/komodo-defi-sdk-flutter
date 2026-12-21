@@ -121,6 +121,25 @@ class FiatOnrampStrings {
   /// The order ended without a purchase.
   String get orderFailed => "The order didn't go through.";
 
+  /// The order's updates stopped arriving, and the app is reconnecting.
+  String orderReconnecting(String provider) =>
+      'Reconnecting to $provider. This status may be out of date.';
+
+  /// The order's updates arrive again, but some may have been missed while
+  /// they did not.
+  String orderMayBeOutOfDate(String provider) =>
+      'Updates from $provider may have been missed while the app was closed '
+      'or offline. This status may be out of date.';
+
+  /// The app no longer follows an order that has not ended.
+  String orderNotTracked(String provider) =>
+      'This order is no longer tracked here. Check with $provider for its '
+      'status.';
+
+  /// The app stopped following an order before the provider reported on it.
+  String orderUnconfirmed(String provider) =>
+      '$provider has not confirmed this order.';
+
   /// Starts over after an order.
   String get buyAgain => 'Buy again';
 

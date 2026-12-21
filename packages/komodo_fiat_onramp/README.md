@@ -2,7 +2,8 @@
 
 Buy crypto with fiat through on-ramp providers, delivered straight to the wallet's own addresses.
 
-- One repository over any number of providers: currencies, purchasable assets, ranked offers, checkout and order tracking.
+- One repository over any number of providers: currencies, purchasable assets, ranked offers and checkout.
+- An order book that follows every order until it ends, whatever page is open, keeps each wallet's orders and follows them again after a restart.
 - A headless `FiatOnrampBloc` that runs the whole purchase, for any Flutter UI. `komodo_ui` has widgets for it.
 - [Transak](https://transak.com) as the first provider.
 
@@ -37,8 +38,9 @@ final checkout = await onramp.createCheckout(
   offer: offers.first, // best first
   address: receiveAddress,
 );
-// Open checkout.url in the platform browser, then follow the order:
-onramp.watchOrder(checkout).listen(print);
+// Open checkout.url in the platform browser. The repository follows the
+// order from here on:
+onramp.orders.watch().listen((orders) => print(orders.first));
 ```
 
 Every failure is a `FiatOnrampFailure`:
@@ -64,9 +66,42 @@ final bloc = FiatOnrampBloc(
 )..add(const FiatOnrampStarted(signedIn: true));
 ```
 
-When `state.checkout` changes to a page, the host opens it once in the platform browser. The bloc then follows the order into `state.orderStatus`.
+When `state.checkout` changes to a page, the host opens it once in the platform browser. The repository follows the order from then on, whether or not the bloc is open. `state.order` is the latest order the buyer has not dismissed: its status, and how it is followed.
 
 `state.canSubmit` is true only when the selected offer is a real quote for exactly the currency, asset and amount on screen.
+
+## Orders
+
+`onramp.orders` is a `FiatOrderBook`. It records every order `createCheckout` opens and follows it through its provider until it ends. Create one repository when the app starts and `dispose` it when the app shuts down, so that an order is followed while the buyer is elsewhere in the app.
+
+```dart
+final onramp = FiatOnrampRepository(
+  providers: [transak],
+  orderStore: myOrderStore, // keeps orders across restarts
+  walletKeys: signedInWalletKeys, // Stream<String?>: one list per wallet
+);
+
+onramp.orders.watch().listen((orders) {
+  for (final order in orders) {
+    print('${order.status} ${order.tracking}');
+  }
+});
+```
+
+- A `FiatOrderStore` keeps each wallet's orders as JSON; without one they live in memory. With `walletKeys`, the book reads the signed-in wallet's orders, follows them again, and stops following them when another wallet signs in or the stream fails or ends.
+  - A wallet's key must stay the same across runs: its orders are kept under it.
+  - The book writes to a wallet's store only after reading it, and reads only after earlier writes finish. If a read fails, the book writes nothing for that wallet until it signs in again, so the stored orders survive.
+  - The book logs what a store throws, so keep orders out of error messages: an order's tracking reference lets anyone follow it. An ended order is stored without one.
+- `order.tracking` says how far to trust `order.status`:
+  - `connecting`: the feed of a new order is opening;
+  - `live`: the feed is open, and every status since the last one has arrived;
+  - `interrupted`: the feed dropped, or nothing followed the order while the app was closed, and it is being reopened, with a longer wait after each failure, for as long as the order is followed;
+  - `resumed`: the feed is open again, but a status sent while it was down may be lost, until the provider reports the next one;
+  - `stopped`: the order ended, the provider refused its feed, or it went too long without news.
+- An order is followed for three days after its last news, and kept for seven. An order the provider never reports on is followed for an hour. If its feed was heard all that hour, the buyer left the checkout and the order is dropped. Otherwise it stays, as `stopped`, since the buyer may have paid while the feed was down.
+- `dismiss(id)` hides an order. An open one is still followed until it ends or following it stops. `forget(id)` drops an order at once, for a checkout that never reached the buyer.
+
+Transak's order channel does not replay what it published while a connection was down. A status sent then never arrives, so the order shows the last status that did, as `resumed`, until the next one comes.
 
 ## How assets are matched
 

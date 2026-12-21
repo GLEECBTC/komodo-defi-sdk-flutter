@@ -32,6 +32,7 @@ void main() {
     a = FakeFiatProvider('a', rates: const {'card': '0.001', 'sepa': '0.002'});
     b = FakeFiatProvider('b', rates: const {'card': '0.0015'});
     repository = FiatOnrampRepository(providers: [a, b]);
+    addTearDown(() => repository.dispose());
   });
 
   group('offers', () {
@@ -289,59 +290,55 @@ void main() {
     });
   });
 
-  group('watchOrder', () {
-    test("follows the order with the checkout's provider", () async {
+  group('orders', () {
+    test("follows each order opened through the checkout's provider", () async {
       final offers = await offersFor('100');
       final fromB = offers.singleWhere(
         (offer) => offer.method.providerId == 'b',
       );
+
       final checkout = await repository.createCheckout(
         offer: fromB,
         address: _address,
       );
 
-      final statuses = repository.watchOrder(checkout);
-      b.statuses
-        ..add(FiatOrderStatus.inProgress)
-        ..add(FiatOrderStatus.success);
-      unawaited(b.statuses.close());
-
-      expect(await statuses.toList(), [
-        FiatOrderStatus.inProgress,
-        FiatOrderStatus.success,
-      ]);
-      expect(b.watched, [checkout]);
+      final order = repository.orders.current.single;
+      expect(order.id, checkout.orderId);
+      expect(order.trackingRef, checkout.trackingRef);
+      expect(b.watched, [order]);
       expect(a.watched, isEmpty);
+
+      b.feeds.single.add(
+        const FiatOrderStatusReported(FiatOrderStatus.success),
+      );
+      await pumpEventQueue();
+      expect(repository.orders.current.single.status, FiatOrderStatus.success);
+      expect(b.feeds.single.hasListener, isFalse);
     });
 
-    test("reports a provider's own fault as a failure", () async {
-      final checkout = await repository.createCheckout(
+    test('records nothing when the checkout fails', () async {
+      a.failures['createCheckout'] = () => throw StateError('broken');
+
+      await expectLater(
+        repository.createCheckout(
+          offer: (await offersFor('100')).first,
+          address: _address,
+        ),
+        throwsA(isA<FiatOnrampFailure>()),
+      );
+      expect(repository.orders.current, isEmpty);
+    });
+
+    test('stop being followed once the repository is disposed', () async {
+      await repository.createCheckout(
         offer: (await offersFor('100')).first,
         address: _address,
       );
+      expect(a.feeds.single.hasListener, isTrue);
 
-      final statuses = repository.watchOrder(checkout);
-      a.statuses.addError(StateError('broken'));
-      unawaited(a.statuses.close());
+      await repository.dispose();
 
-      await expectLater(
-        statuses,
-        emitsInOrder([emitsError(isA<FiatOnrampFailure>()), emitsDone]),
-      );
-    });
-
-    test('is an outage for a provider it does not have', () {
-      final checkout = FiatCheckout(
-        providerId: 'gone',
-        providerName: 'Gone',
-        orderId: 'order-1',
-        url: Uri.parse('https://checkout.example.com'),
-      );
-
-      expect(
-        () => repository.watchOrder(checkout).toList(),
-        throwsA(const FiatProviderUnavailable(providerId: 'gone')),
-      );
+      expect(a.feeds.single.hasListener, isFalse);
     });
   });
 }

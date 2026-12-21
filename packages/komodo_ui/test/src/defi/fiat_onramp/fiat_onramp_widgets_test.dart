@@ -179,44 +179,110 @@ void main() {
   });
 
   group('FiatOrderPanel', () {
-    final checkout = FiatCheckout(
-      providerId: FakeProvider.providerId,
-      providerName: FakeProvider.providerName,
-      orderId: 'order-1',
-      url: FakeProvider.checkoutUrl,
+    const strings = FiatOnrampStrings();
+    final opened = FiatOrder.opened(
+      FiatCheckout(
+        providerId: FakeProvider.providerId,
+        providerName: FakeProvider.providerName,
+        orderId: 'order-1',
+        url: FakeProvider.checkoutUrl,
+        trackingRef: 'feed-1',
+      ),
+      DateTime.utc(2026, 12, 21),
     );
 
-    Future<void> show(WidgetTester tester, FiatOrderStatus? status) =>
-        tester.pumpWidget(
-          testApp(
-            FiatOrderPanel(
-              checkout: checkout,
-              status: status,
-              onBuyAgain: () {},
-            ),
-          ),
-        );
+    FiatOrder at(FiatOrderStatus status) =>
+        opened.reported(status, opened.createdAt);
+
+    Future<void> show(
+      WidgetTester tester,
+      FiatOrder order, {
+      VoidCallback? onOpenCheckout,
+    }) => tester.pumpWidget(
+      testApp(
+        FiatOrderPanel(
+          order: order,
+          onBuyAgain: () {},
+          onOpenCheckout: onOpenCheckout,
+        ),
+      ),
+    );
 
     testWidgets('says where to finish, then how the order goes', (
       tester,
     ) async {
-      const strings = FiatOnrampStrings();
-      await show(tester, null);
+      await show(tester, opened);
       expect(find.text(strings.orderOpened('FakePay')), findsOneWidget);
       expect(find.byType(LinearProgressIndicator), findsOneWidget);
 
-      await show(tester, FiatOrderStatus.pendingPayment);
+      await show(tester, at(FiatOrderStatus.pendingPayment));
       expect(find.text(strings.orderPendingPayment), findsOneWidget);
 
-      await show(tester, FiatOrderStatus.inProgress);
+      await show(tester, at(FiatOrderStatus.inProgress));
       expect(find.text(strings.orderInProgress), findsOneWidget);
 
-      await show(tester, FiatOrderStatus.success);
+      await show(tester, at(FiatOrderStatus.success));
       expect(find.text(strings.orderSucceeded), findsOneWidget);
       expect(find.byType(LinearProgressIndicator), findsNothing);
+      expect(find.text(strings.orderNotTracked('FakePay')), findsNothing);
 
-      await show(tester, FiatOrderStatus.failed);
+      await show(tester, at(FiatOrderStatus.failed));
       expect(find.text(strings.orderFailed), findsOneWidget);
+    });
+
+    testWidgets('says when the status shown may be out of date', (
+      tester,
+    ) async {
+      final interrupted = at(FiatOrderStatus.pendingPayment)
+          .followed(FiatOrderTracking.interrupted);
+      await show(tester, interrupted);
+      expect(find.text(strings.orderReconnecting('FakePay')), findsOneWidget);
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+
+      // Back online, a change made while it was away may still be missing.
+      await show(tester, interrupted.followed(FiatOrderTracking.live));
+      expect(find.text(strings.orderMayBeOutOfDate('FakePay')), findsOneWidget);
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+
+      await show(
+        tester,
+        at(FiatOrderStatus.inProgress).followed(FiatOrderTracking.stopped),
+      );
+      expect(find.text(strings.orderNotTracked('FakePay')), findsOneWidget);
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+    });
+
+    testWidgets('does not send the buyer to a checkout nobody follows', (
+      tester,
+    ) async {
+      await show(tester, opened.followed(FiatOrderTracking.stopped));
+
+      expect(find.text(strings.orderUnconfirmed('FakePay')), findsOneWidget);
+      expect(find.text(strings.orderOpened('FakePay')), findsNothing);
+      expect(find.text(strings.orderNotTracked('FakePay')), findsOneWidget);
+    });
+
+    testWidgets('offers the checkout again until the provider has the '
+        'payment', (tester) async {
+      var opens = 0;
+      void open() => opens++;
+
+      await show(tester, opened, onOpenCheckout: open);
+      await tester.tap(find.text(strings.openCheckout));
+      expect(opens, 1);
+
+      await show(
+        tester,
+        at(FiatOrderStatus.pendingPayment),
+        onOpenCheckout: open,
+      );
+      expect(find.text(strings.openCheckout), findsOneWidget);
+
+      await show(tester, at(FiatOrderStatus.inProgress), onOpenCheckout: open);
+      expect(find.text(strings.openCheckout), findsNothing);
+
+      await show(tester, opened);
+      expect(find.text(strings.openCheckout), findsNothing);
     });
   });
 
