@@ -36,57 +36,96 @@ class FiatOfferCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final quote = offer.quote;
     final muted = theme.textTheme.bodyMedium?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
-    final symbol = quote.asset.id.symbol.configSymbol;
+    final strong = theme.textTheme.titleMedium?.copyWith(
+      fontWeight: FontWeight.w600,
+    );
+    final quote = offer.quote;
+    final amount =
+        '${formatCryptoAmount(quote.cryptoAmount)} '
+        '${quote.asset.id.symbol.configSymbol}';
+    final provider = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(offer.method.providerName, style: strong),
+        if (methodNames.isNotEmpty)
+          Text(
+            methodNames.join(', '),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: muted,
+          ),
+      ],
+    );
     return FiatOnrampCard(
       child: AnimatedOpacity(
         opacity: isUpdating || offer.isEstimate ? 0.6 : 1,
         duration: const Duration(milliseconds: 150),
-        child: Row(
-          children: [
-            logo ?? FiatProviderInitial(name: offer.method.providerName),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    offer.method.providerName,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  if (methodNames.isNotEmpty)
-                    Text(
-                      methodNames.join(', '),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: muted,
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final logo =
+                this.logo ??
+                FiatProviderInitial(name: offer.method.providerName);
+            // The amount sits beside the provider while it takes at most
+            // half the card, and under it otherwise, as with large text on
+            // a phone.
+            final amountWidth = [
+              _lineWidth(context, amount, strong),
+              _lineWidth(context, strings.feesIncluded, muted),
+            ].reduce((a, b) => a > b ? a : b);
+            final beside = amountWidth <= constraints.maxWidth / 2;
+            final price = Column(
+              crossAxisAlignment: beside
+                  ? CrossAxisAlignment.end
+                  : CrossAxisAlignment.start,
               children: [
-                Text(
-                  '${formatCryptoAmount(quote.cryptoAmount)} $symbol',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+                Text(amount, style: strong),
                 Text(strings.feesIncluded, style: muted),
               ],
-            ),
-          ],
+            );
+            return Row(
+              crossAxisAlignment: beside
+                  ? CrossAxisAlignment.center
+                  : CrossAxisAlignment.start,
+              children: [
+                logo,
+                const SizedBox(width: 14),
+                if (beside) ...[
+                  Expanded(child: provider),
+                  const SizedBox(width: 12),
+                  price,
+                ] else
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [provider, const SizedBox(height: 8), price],
+                    ),
+                  ),
+              ],
+            );
+          },
         ),
       ),
     );
   }
+}
+
+/// How wide [text] is on one line in [style], at the reader's text size.
+double _lineWidth(BuildContext context, String text, TextStyle? style) {
+  final painter = TextPainter(
+    text: TextSpan(
+      text: text,
+      style: DefaultTextStyle.of(context).style.merge(style),
+    ),
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+    maxLines: 1,
+  )..layout();
+  final width = painter.width;
+  painter.dispose();
+  return width;
 }
 
 /// The ways to pay for the purchase, best first, for the buyer to choose

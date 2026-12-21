@@ -89,6 +89,52 @@ void main() {
       expect(find.byIcon(Icons.payments), findsOneWidget);
       expect(find.byType(FiatProviderInitial), findsNothing);
     });
+
+    // The test font draws every character one em wide: '97.90 USDT' is
+    // 160 points across at 1x and 320 at 2x.
+    Future<(Rect, Rect)> layOut(
+      WidgetTester tester, {
+      required double width,
+      required double scale,
+    }) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MediaQuery(
+            data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+            child: Scaffold(
+              body: Center(
+                child: SizedBox(
+                  width: width,
+                  child: FiatOfferCard(offer: offer(asset: usdtTrc20)),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      return (
+        tester.getRect(find.text(FakeProvider.providerName)),
+        tester.getRect(find.text('97.90 USDT')),
+      );
+    }
+
+    testWidgets('puts the amount beside the provider while it takes at most '
+        'half the card', (tester) async {
+      final (provider, price) = await layOut(tester, width: 600, scale: 1);
+
+      expect(price.top, lessThan(provider.bottom));
+      expect(price.left, greaterThan(provider.right));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('puts the amount under the provider when it would take more '
+        'than half the card', (tester) async {
+      final (provider, price) = await layOut(tester, width: 375, scale: 2);
+
+      expect(price.top, greaterThanOrEqualTo(provider.bottom));
+      expect(price.left, provider.left);
+      expect(tester.takeException(), isNull);
+    });
   });
 
   group('FiatOfferChoices', () {
