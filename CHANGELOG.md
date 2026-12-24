@@ -5,6 +5,18 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 ## Unreleased
 
+### Features
+
+- **Buy crypto with fiat** ([@CharlVS]) — The new `komodo_fiat_onramp`
+  package sells crypto through on-ramp providers behind a server-side proxy
+  that keeps the providers' keys. It ranks each provider's ways to pay, opens
+  the provider's own checkout through a single-use session, and follows the
+  order until the crypto arrives. Transak is the first provider, and
+  `contract/transak_proxy.json` specifies the proxy route for any
+  implementation. `komodo_ui` adds `FiatOnrampView`, a complete Buy form
+  that a host translates and styles. It opens checkout in the browser, or an
+  in-app browser on phones, never in a web view.
+
 ### Fixes
 
 - **Native Electrum servers are no longer paced** ([@CharlVS]) — ElectrumX

@@ -1,0 +1,318 @@
+{
+  "name": "transak-proxy",
+  "version": 1,
+  "description": "The on-ramp proxy route through which an app buys crypto from Transak. This file is the single source of truth for the route: komodo_fiat_onramp's TransakFiatProvider and every proxy implementation follow it. Change this file first, then the code on both sides. Values that belong to one deployment (where the proxy finds its keys, the referrer domains Transak knows the app by and the browser origins allowed to call the proxy) are in a deployment file the proxy loads with this one, shaped as `deployment` describes.",
+  "route": {
+    "path": "/api/v1/transak",
+    "endpointParameter": "endpoint",
+    "testModeParameter": "is_test_mode",
+    "testModeValues": {
+      "true": "staging",
+      "false": "production"
+    },
+    "defaultEnvironment": "production",
+    "notes": [
+      "`endpoint` names one entry of `endpoints` by exact path. Any other value, or a method the entry does not list, is refused.",
+      "`is_test_mode` selects the environment `testModeValues` names for its value, and its absence selects `defaultEnvironment`. Any other value is refused, so a mistyped test request never reaches production.",
+      "No other query parameter reaches Transak except as an endpoint's `query` allows."
+    ]
+  },
+  "environments": {
+    "staging": {
+      "apiBase": "https://api-stg.transak.com",
+      "gatewayBase": "https://api-gateway-stg.transak.com",
+      "widgetHosts": [
+        "global-stg.transak.com"
+      ]
+    },
+    "production": {
+      "apiBase": "https://api.transak.com",
+      "gatewayBase": "https://api-gateway.transak.com",
+      "widgetHosts": [
+        "global.transak.com"
+      ]
+    }
+  },
+  "limits": {
+    "maxBodyBytes": 16384,
+    "maxQueryParameters": 64,
+    "upstreamTimeoutSeconds": 25,
+    "rules": [
+      "A request body over `maxBodyBytes`, or more than `maxQueryParameters` query parameters, is refused without being parsed or sent to Transak.",
+      "`upstreamTimeoutSeconds` bounds all the calls to Transak that one request makes, together, from the request's arrival to the last byte of the last reply: a session request may mint a token, call, mint again and retry. It is shorter than `client.timeoutSeconds`, so a client hears the proxy's answer."
+    ]
+  },
+  "deployment": {
+    "shape": {
+      "environments": {
+        "<staging|production>": {
+          "apiKeyEnv": "The environment variable that holds the environment's Transak API key.",
+          "apiSecretEnv": "The environment variable that holds the environment's Transak API secret.",
+          "referrerDomains": [
+            "Every referrer domain the app sends: its web hosts, its Android package names and its Apple bundle ids."
+          ]
+        }
+      },
+      "cors": {
+        "origins": [
+          "Every browser origin allowed to call the proxy, as an https origin such as https://wallet.example.com."
+        ]
+      },
+      "userIpHeader": "Optional: the header the deployment's reverse proxy sets to the address of the connection it accepted, such as X-Real-IP, and never X-Forwarded-For or Forwarded, which carry a list. Only a proxy running behind that front reads it; a deployment that faces clients directly leaves it out."
+    },
+    "rules": [
+      "The proxy merges each environment of the deployment file into the same environment here. A deployment only adds keys and never replaces one this file sets, so `environmentList` names a list from the deployment file.",
+      "An environment without both of its environment variables set is `notConfigured`, as `proxyErrors` says.",
+      "Referrer domains match exactly, case included: list each one as the app sends it, such as an Apple bundle id with its capitals.",
+      "Only staging may list `localhost`, for builds run on a developer's machine; production never lists it."
+    ]
+  },
+  "endpoints": [
+    {
+      "path": "/fiat/public/v1/currencies/fiat-currencies",
+      "method": "GET",
+      "upstream": "apiBase",
+      "query": {},
+      "required": []
+    },
+    {
+      "path": "/cryptocoverage/api/v1/public/crypto-currencies",
+      "method": "GET",
+      "upstream": "apiBase",
+      "query": {},
+      "required": []
+    },
+    {
+      "path": "/api/v1/pricing/public/quotes",
+      "method": "GET",
+      "upstream": "apiBase",
+      "query": {
+        "fiatCurrency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "cryptoCurrency": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9]{1,20}$"
+        },
+        "network": {
+          "type": "string",
+          "pattern": "^[a-z0-9]{1,32}$"
+        },
+        "paymentMethod": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]{1,40}$"
+        },
+        "fiatAmount": {
+          "type": "string",
+          "pattern": "^[0-9]{1,9}(\\.[0-9]{1,2})?$"
+        }
+      },
+      "required": [
+        "fiatCurrency",
+        "cryptoCurrency",
+        "network",
+        "paymentMethod",
+        "fiatAmount"
+      ],
+      "injectQuery": {
+        "partnerApiKey": "{apiKey}",
+        "isBuyOrSell": "BUY"
+      }
+    },
+    {
+      "path": "/api/v2/auth/session",
+      "method": "POST",
+      "upstream": "gatewayBase",
+      "accessToken": true,
+      "userIp": true,
+      "query": {},
+      "required": [],
+      "body": {
+        "widgetParams": {
+          "fields": {
+            "cryptoCurrencyCode": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9]{1,20}$"
+            },
+            "network": {
+              "type": "string",
+              "pattern": "^[a-z0-9]{1,32}$"
+            },
+            "walletAddress": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9:]{20,128}$"
+            },
+            "disableWalletAddressForm": {
+              "type": "const",
+              "value": true
+            },
+            "fiatCurrency": {
+              "type": "string",
+              "pattern": "^[A-Z]{3}$"
+            },
+            "fiatAmount": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 999999999.99
+            },
+            "defaultPaymentMethod": {
+              "type": "string",
+              "pattern": "^[a-z0-9_]{1,40}$"
+            },
+            "partnerOrderId": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+            },
+            "referrerDomain": {
+              "type": "oneOf",
+              "environmentList": "referrerDomains"
+            }
+          },
+          "required": [
+            "cryptoCurrencyCode",
+            "network",
+            "walletAddress",
+            "disableWalletAddressForm",
+            "fiatCurrency",
+            "fiatAmount",
+            "partnerOrderId",
+            "referrerDomain"
+          ],
+          "inject": {
+            "apiKey": "{apiKey}",
+            "productsAvailed": "BUY"
+          }
+        }
+      },
+      "notes": [
+        "The body is exactly {\"widgetParams\": {...}}. Any other top-level key, any widgetParams key not in `fields`, and any value that breaks its rule is refused.",
+        "The app never sends `apiKey` or `productsAvailed`; the proxy sets both, overwriting nothing because the app may not send them.",
+        "Transak answers {\"data\": {\"widgetUrl\": \"https://<widgetHost>?apiKey=...&sessionId=...\"}}. The URL works once and expires after 5 minutes."
+      ]
+    }
+  ],
+  "upstreamHeaders": {
+    "always": {
+      "x-api-key": "{apiKey}",
+      "accept": "application/json",
+      "user-agent": "fiat-ramps-proxy/1"
+    },
+    "accessToken": {
+      "access-token": "{accessToken}"
+    },
+    "userIp": {
+      "x-user-ip": "{userIp}"
+    },
+    "body": {
+      "content-type": "application/json"
+    }
+  },
+  "accessToken": {
+    "mint": {
+      "method": "POST",
+      "upstream": "apiBase",
+      "path": "/partners/api/v2/refresh-token",
+      "headers": {
+        "x-api-key": "{apiKey}",
+        "api-secret": "{apiSecret}",
+        "accept": "application/json",
+        "content-type": "application/json"
+      },
+      "body": {
+        "apiKey": "{apiKey}"
+      }
+    },
+    "response": {
+      "token": "data.accessToken",
+      "expiresAt": "data.expiresAt"
+    },
+    "lifetimeDays": 7,
+    "refreshMarginSeconds": 3600,
+    "rules": [
+      "Minting a token revokes the previous one, so every instance of the proxy for one environment shares a single token store.",
+      "Mint only when the store has no token, when the token is within `refreshMarginSeconds` of `expiresAt`, or when Transak answers a session request with HTTP 401; after a 401, mint once and retry the request once.",
+      "`expiresAt` is a Unix time; a value above 10^12 is in milliseconds. A mint reply without a usable `expiresAt`, one that is missing, not a number, or not later than the moment of minting, gives the token `lifetimeDays` from when it was minted.",
+      "When Transak refuses to mint, its reply is relayed as `relay` says, so a client sees Transak refusing the proxy's credentials. A mint reply without a token is `upstreamFailed`.",
+      "Never log the token, never return it to a client, and keep the store readable only by the proxy."
+    ]
+  },
+  "userIp": {
+    "rules": [
+      "The user's IP is the address of the connection the request arrived on, unless the proxy runs behind a reverse proxy.",
+      "Behind a reverse proxy, the user's IP is the one header the deployment names in `userIpHeader`. The front sets that header itself, to the address of the connection it accepted, and replaces any value a client sent. The proxy then accepts connections only from its front.",
+      "No header a client sent is ever trusted: not X-Forwarded-For, not Forwarded, not any other, and not `userIpHeader` when the proxy faces clients directly.",
+      "Transak needs a global address. Behind a reverse proxy, a session request whose header is missing, or holds anything but one global address, is `invalidRequest`.",
+      "A local development proxy, which faces the browser directly, may substitute the machine's public IP for a peer address that is not global (loopback, private, carrier-grade NAT or link-local); the widget must then be opened from that same public IP, over the same IP version. Without a substitute, such a request is `notConfigured`."
+    ]
+  },
+  "relay": {
+    "rules": [
+      "Relay Transak's HTTP status and JSON body unchanged.",
+      "A reply that is not JSON, a redirect, or no whole reply within `limits.upstreamTimeoutSeconds` is `upstreamFailed`: {\"error\": \"Transak is unreachable\"}.",
+      "Do not follow redirects. Verify TLS.",
+      "Every call to Transak, the access-token mint included, sends the `user-agent` in `upstreamHeaders.always`, never an HTTP library's default: Transak's CDN refuses some defaults with a 403."
+    ]
+  },
+  "proxyErrors": {
+    "shape": "{\"error\": \"<sentence>\"}",
+    "statuses": {
+      "invalidRequest": 400,
+      "originNotAllowed": 403,
+      "lengthRequired": 411,
+      "bodyTooLarge": 413,
+      "proxyFailed": 500,
+      "upstreamFailed": 502,
+      "notConfigured": 503
+    },
+    "rules": [
+      "Every refusal the proxy makes itself uses this shape, where `error` is a string, never Transak's {\"error\": {\"statusCode\": ...}} shape, so a client can tell the proxy's refusals from Transak's.",
+      "`statuses` gives each refusal's HTTP status. The proxy never answers 401 itself: a client reads 401 as Transak refusing the proxy's credentials.",
+      "An unknown endpoint or method, and a missing, repeated, extra or invalid parameter, field or header, is `invalidRequest`.",
+      "A request body over `limits.maxBodyBytes` is `bodyTooLarge`; one whose length the proxy can't know before reading it may be `lengthRequired`.",
+      "An environment without credentials is `notConfigured`: {\"error\": \"Transak <environment> is not configured\"}.",
+      "The sentence is for people and is not part of the contract, but it never repeats anything from the request and never holds a key, secret, token or IP address. It may name a parameter, field or header this contract defines, never one the request made up."
+    ]
+  },
+  "cors": {
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "headers": [
+      "content-type"
+    ],
+    "maxAgeSeconds": 600,
+    "rules": [
+      "Answer CORS only for the deployment's `cors.origins` and, in a proxy running on a developer's machine, the http://localhost and http://127.0.0.1 origins it is told to allow; echo the one origin and add `Vary: Origin`; never `*`.",
+      "These are the only CORS answers on this route, and none is `*`. A front that adds CORS headers to the server's other routes, or answers their preflights itself, does neither on this route.",
+      "A preflight allows `methods` and `headers`, for `maxAgeSeconds`; a preflight from any other origin is `originNotAllowed`.",
+      "Never forward the browser's Origin, Referer, Cookie or any other client header to Transak."
+    ]
+  },
+  "logging": {
+    "rules": [
+      "Log the endpoint, environment, upstream status and duration.",
+      "Never log keys, the API secret, the access token, the user's IP, wallet addresses or partner order ids."
+    ]
+  },
+  "client": {
+    "timeoutSeconds": 30,
+    "rules": [
+      "A client waits `timeoutSeconds` for each reply. That is longer than `limits.upstreamTimeoutSeconds`, so the proxy always answers first.",
+      "A client sends no key, secret or token, and only the parameters and fields listed here.",
+      "A client treats {\"error\": \"<string>\"} as the proxy refusing or failing: it shows the provider as unavailable.",
+      "A client treats a reply that is not a JSON object, whatever its HTTP status, as the proxy being unavailable: a proxy never relays one from Transak.",
+      "A client treats Transak's {\"error\": {\"statusCode\": 4xx, \"message\": ...}} as a refusal of the user's request and shows the message, except that 401, or a 400 about `partnerApiKey` or the partner account, means the proxy's credentials were refused: it shows buying as temporarily unavailable.",
+      "A client accepts a widgetUrl only if it is https, its host is one of the environment's `widgetHosts`, and it carries `apiKey` and `sessionId`.",
+      "A client follows the order on Transak's public Pusher channel `<apiKey>_<partnerOrderId>` (app key 1d9ffac87de599c61283, cluster ap2), which needs no secret."
+    ]
+  },
+  "onboarding": [
+    "Complete Transak's partner KYB and its partner security checklist.",
+    "Register every referrer domain of the deployment file with Transak, per environment.",
+    "Register the proxy's static egress IPs with Transak; for a local proxy, the developer's public IP.",
+    "Confirm with Transak that desktop builds, which open the widget in the default browser and have no web host of their own, may send the app's web domain as their referrer.",
+    "Set the partner fee."
+  ]
+}

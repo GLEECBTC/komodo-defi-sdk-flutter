@@ -18,6 +18,7 @@ workspace:
   - packages/komodo_coins
   - packages/komodo_coin_updates
   - packages/komodo_cex_market_data
+  - packages/komodo_fiat_onramp
   - packages/dragon_logs
   - packages/dragon_logs/example
   - packages/dragon_charts_flutter

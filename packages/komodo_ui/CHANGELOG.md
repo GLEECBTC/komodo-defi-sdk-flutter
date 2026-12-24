@@ -1,3 +1,12 @@
+## Unreleased
+
+ - **FEAT**(fiat-onramp): `FiatOnrampView`, a Buy form over
+   `komodo_fiat_onramp`'s `FiatOnrampBloc`: amount, currency, asset and
+   address pickers, ranked offers and the order's progress. A host supplies
+   its texts (`FiatOnrampStrings`), currency icons and an optional wrapper
+   around the buy button. Checkout opens in a new tab on the web, an in-app
+   browser on iOS and Android, and the default browser on desktop.
+
 ## 0.3.4 (2026-10-28)
 
  - **CHORE**(deps): align SDK 0.9.0 workspace dependency constraints.
