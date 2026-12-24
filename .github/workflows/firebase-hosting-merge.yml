@@ -10,7 +10,7 @@ jobs:
   setup:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # Pinned, not floating. `channel: stable` alone takes whatever Flutter
       # stable is that day, so a Flutter release breaks the build on a branch
       # nobody touched -- which is what happened on 2026-08-24 (3.44.8 -> 3.47.1).
@@ -25,7 +25,7 @@ jobs:
       # - name: Bootstrap workspace
       #   run: melos bootstrap
       - name: Cache dependencies
-        uses: actions/cache@v3
+        uses: actions/cache@v6
         with:
           path: |
             ~/.pub-cache
@@ -39,7 +39,7 @@ jobs:
     needs: setup
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-flutter
       # See Melos comment above
       # - name: Install Melos
@@ -72,7 +72,7 @@ jobs:
     needs: setup
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-flutter
       # See Melos comment above
       # - name: Install Melos
