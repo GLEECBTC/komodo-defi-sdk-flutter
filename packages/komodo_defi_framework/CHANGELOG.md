@@ -1,3 +1,46 @@
+## 0.8.0
+
+- Add SDK catalog startup, verified desktop data migration, iOS backup exclusions and the native Electrum WebSocket bridge.
+
+ - **FEAT**(apple): support Swift Package Manager. From the app, run
+   `dart run komodo_defi_framework:prepare_apple_kdf ios` (or `macos`) after
+   `flutter pub get` and again whenever the KDF pin changes. It verifies the
+   pinned archive and packages KDF as the local XCFramework that the iOS and
+   macOS Swift packages link. It needs macOS with Xcode. CocoaPods builds
+   keep using the podspecs (#468, RC #469).
+ - **FIX**(ios): the iOS Swift package links KDF into its own dynamic
+   framework, so an archived app keeps KDF's exports. With a static product
+   KDF was linked into the app executable, whose exports archiving strips, so
+   archived builds never started KDF. Apps need no export or strip settings
+   (#482).
+ - **FEAT**(windows): a build with
+   `--dart-define=GLEEC_WINDOWS_EXECUTABLE_KDF=true` runs `kdf.exe` from the
+   app executable's directory instead of loading the KDF library. The startup
+   configuration, credentials included, reaches the process only through a
+   per-launch named pipe that only the current user can open and that serves
+   only that process. It inherits only the Windows path variables of the
+   app's environment. A job object ends it with the app, and RPC goes to it
+   only while it holds the loopback RPC port (#472).
+ - **FIX**(kdf): the local-executable transport serializes starts and stops
+   and bounds its waits for the process to exit. Its RPC, and event streaming
+   from any local engine, connect directly to loopback, ignoring proxy
+   configuration and redirects (#472).
+ - **FIX**(startup): before native KDF starts, raise the process's open-file
+   soft limit to 10240, capped at the hard limit and never lowered (#459).
+ - **PERF**(startup): a native-library start checks RPC readiness at once,
+   then every 50 ms for the first second and every 250 ms after that, instead
+   of sleeping 500 ms before each check. A failed start returns at once
+   (#488).
+ - **FEAT**(startup): `StartupSeedNodes` gives each engine start the last
+   fetched seed-node list, or the bundled one before the first fetch, and
+   refreshes the remote list in the background.
+   `KdfStartupConfig.noAuthStartup` takes a `SeedNodeLoader`; the default,
+   `SeedNodeService.fetchSeedNodes`, still waits for the remote list (#489).
+ - **BUILD**(kdf): pin all seven targets to KDF `v3.3.0-beta`
+   (`bbe81f87c09a0ca273c5c2950d0df1e05d781599` on `main`) and the bundled
+   coins to `43c696e9bb2626ebdd24c5b0a4e7e14c5dd9c4a7`, replacing preview
+   `fd8249c9` and catalog `b4e3fbfb` (#480, RC #481).
+
 ## 0.7.0 (2026-10-28)
 
 

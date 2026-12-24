@@ -103,6 +103,21 @@ flutter:
 
 You can customize sources and checksums via `app_build/build_config.json` in this package. See `packages/komodo_wallet_build_transformer/README.md` for CLI flags, environment variables, and troubleshooting.
 
+### Apple builds with Swift Package Manager
+
+Run this from the Flutter app after `flutter pub get` and before building or
+opening the generated Xcode workspace for the first time:
+
+```sh
+dart run komodo_defi_framework:prepare_apple_kdf ios   # physical iOS devices
+dart run komodo_defi_framework:prepare_apple_kdf macos # arm64 and x86_64
+```
+
+Run the preparation again when the KDF pin changes. It verifies the configured
+archive and packages its native library as a local XCFramework. The current
+pinned iOS archive is for arm64 devices. Simulator builds require a separate
+simulator artifact. CocoaPods consumers can continue to use the podspecs.
+
 ## Web (WASM)
 
 On Web, the plugin registers a WASM implementation automatically (see `lib/web/kdf_plugin_web.dart`). The WASM bundle and bootstrap scripts are provided via the build transformer.

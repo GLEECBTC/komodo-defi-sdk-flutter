@@ -8,28 +8,55 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart';
 import 'package:komodo_defi_framework/src/config/kdf_config.dart';
 import 'package:komodo_defi_framework/src/config/kdf_logging_config.dart';
+import 'package:komodo_defi_framework/src/exceptions/kdf_exception.dart';
 import 'package:komodo_defi_framework/src/native/komodo_defi_framework_bindings_generated.dart';
+import 'package:komodo_defi_framework/src/native/open_file_limit.dart';
+import 'package:komodo_defi_framework/src/operations/electrum/electrum_bridging_kdf_operations.dart';
+import 'package:komodo_defi_framework/src/operations/electrum/electrum_web_socket_bridge.dart';
+import 'package:komodo_defi_framework/src/operations/electrum/native_wss_electrum_routing.dart';
 import 'package:komodo_defi_framework/src/operations/kdf_operations_interface.dart';
 import 'package:komodo_defi_framework/src/operations/kdf_operations_local_executable.dart';
 import 'package:komodo_defi_framework/src/operations/kdf_response_body.dart';
 import 'package:komodo_defi_types/komodo_defi_type_utils.dart';
+import 'package:komodo_defi_types/komodo_defi_types.dart' show RpcDispatchGuard;
+import 'package:path/path.dart' as path;
 
 IKdfOperations createLocalKdfOperations({
   required void Function(String) logCallback,
   required LocalConfig config,
 }) {
+  final operations =
+      Platform.isWindows &&
+          const bool.fromEnvironment('GLEEC_WINDOWS_EXECUTABLE_KDF')
+      ? KdfOperationsLocalExecutable.create(
+          logCallback: logCallback,
+          config: config,
+          useWindowsStartupPipe: true,
+        )
+      : _createNativeLibraryOperations(logCallback, config);
+  return ElectrumBridgingKdfOperations(
+    operations,
+    routing: kElectrumWebSocketBridgeEnabled
+        ? ElectrumWebSocketBridge(log: logCallback)
+        : const DropWssElectrumRouting(),
+  );
+}
+
+KdfOperationsNativeLibrary _createNativeLibraryOperations(
+  void Function(String) logCallback,
+  LocalConfig config,
+) {
   try {
     return KdfOperationsNativeLibrary.create(
       logCallback: logCallback,
       config: config,
     );
-  } catch (e) {
-    final executable = KdfOperationsLocalExecutable.create(
-      logCallback: logCallback,
-      config: config,
+  } catch (_) {
+    throw KdfException(
+      'The bundled wallet engine could not be loaded. '
+      'Reinstall or update the app.',
+      type: KdfExceptionType.configurationError,
     );
-
-    return executable;
   }
 }
 
@@ -45,12 +72,15 @@ class KdfOperationsNativeLibrary implements IKdfOperations {
     required LocalConfig config,
   }) {
     final log = logCallback ?? print;
+    // Resolve the library before allocating a callback that keeps its isolate
+    // alive. A missing bundled library must fail without leaking that callback.
+    final bindings = KomodoDefiFrameworkBindings(_library);
     final nativeLogCallback = ffi.NativeCallable<LogCallbackFunction>.listener(
       (ffi.Pointer<Utf8> messagePtr) => _logNativeLogMessage(messagePtr, log),
     );
 
     return KdfOperationsNativeLibrary._(
-      KomodoDefiFrameworkBindings(_library),
+      bindings,
       nativeLogCallback,
       config,
       log,
@@ -96,41 +126,46 @@ class KdfOperationsNativeLibrary implements IKdfOperations {
 
   @override
   Future<KdfStartupResult> kdfMain(JsonMap startParams, {int? logLevel}) async {
+    // KDF runs in this process and shares its open-file limit.
+    final openFileLimit = raiseOpenFileSoftLimit();
+    if (openFileLimit != null) _log('KDF $openFileLimit');
+
     final startParamsPtr = startParams
         .toJsonString()
         .toNativeUtf8()
         .cast<Utf8>();
+    final startParamsBytes = startParamsPtr.length + 1;
     // TODO: Implement log level
 
     final timer = Stopwatch()..start();
-    final result = await compute(
-      _kdfMainIsolate,
-      _KdfMainParams(
-        startParamsPtr.address,
-        _logCallback.nativeFunction.address,
-      ),
-    ).whenComplete(() => calloc.free(startParamsPtr));
+    final result =
+        await compute(
+          _kdfMainIsolate,
+          _KdfMainParams(
+            startParamsPtr.address,
+            _logCallback.nativeFunction.address,
+          ),
+        ).whenComplete(() {
+          // mm2_main consumed this owned startup allocation before returning.
+          // This clears our native copy; it cannot erase Dart strings or KDF's
+          // own live signing material.
+          startParamsPtr
+              .cast<ffi.Uint8>()
+              .asTypedList(startParamsBytes)
+              .fillRange(0, startParamsBytes, 0);
+          calloc.free(startParamsPtr);
+        });
 
     if (kDebugMode) _log('KDF started in ${timer.elapsedMilliseconds}ms');
 
-    // Wait for RPC to be fully up instead of just a fixed delay
-    // This is a workaround for the race condition where KDF is started but
-    // the RPC server is not yet ready to accept requests.
-    bool isRpcReady = false;
-    for (int i = 0; i < 20; i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 500));
-      if (_kdfMainStatus() == MainStatus.rpcIsUp) {
-        isRpcReady = true;
-        if (kDebugMode) {
-          _log('RPC server ready after ${timer.elapsedMilliseconds}ms');
-        }
-        break;
-      }
-    }
-
-    if (!isRpcReady && kDebugMode) {
+    final startup = KdfStartupResult.fromDefaultInt(result);
+    final isRpcReady = await waitForNativeRpc(startup, _kdfMainStatus);
+    if (kDebugMode && startup.isStartingOrAlreadyRunning()) {
       _log(
-        'Warning: RPC server not ready after ${timer.elapsedMilliseconds}ms',
+        isRpcReady
+            ? 'RPC server ready after ${timer.elapsedMilliseconds}ms'
+            : 'Warning: RPC server not ready after '
+                  '${timer.elapsedMilliseconds}ms',
       );
     }
 
@@ -139,7 +174,37 @@ class KdfOperationsNativeLibrary implements IKdfOperations {
       _log('Status after starting KDF: ${_kdfMainStatus()}');
     }
 
-    return KdfStartupResult.fromDefaultInt(result);
+    return startup;
+  }
+
+  static const _rpcReadyTimeout = Duration(seconds: 10);
+  static const _rpcFastPollPeriod = Duration(seconds: 1);
+  static const _rpcFastPollInterval = Duration(milliseconds: 50);
+  static const _rpcPollInterval = Duration(milliseconds: 250);
+
+  /// Waits for the RPC listener of an engine that [result] reports as started
+  /// or already running, and returns whether it came up within 10 seconds.
+  ///
+  /// `mm2_main` returns before the listener accepts requests. Reading
+  /// [status] is synchronous and cheap, so this checks at once, then every
+  /// 50 ms for the first second and every 250 ms after that. A failed start
+  /// has no listener to wait for, so it returns false at once.
+  @visibleForTesting
+  static Future<bool> waitForNativeRpc(
+    KdfStartupResult result,
+    MainStatus Function() status,
+  ) async {
+    if (!result.isStartingOrAlreadyRunning()) return false;
+    var waited = Duration.zero;
+    while (true) {
+      if (status() == MainStatus.rpcIsUp) return true;
+      if (waited >= _rpcReadyTimeout) return false;
+      final interval = waited < _rpcFastPollPeriod
+          ? _rpcFastPollInterval
+          : _rpcPollInterval;
+      await Future<void>.delayed(interval);
+      waited += interval;
+    }
   }
 
   // Since KDF main status is sync in this implementation, we can use it
@@ -178,6 +243,8 @@ class KdfOperationsNativeLibrary implements IKdfOperations {
     }
 
     request['userpass'] = _config.rpcPassword;
+    final method = request['method'];
+    if (method is String) RpcDispatchGuard.ensureCurrent(method);
     final response = await _client.post(
       _url,
       body: json.encode(request),
@@ -286,7 +353,7 @@ ffi.DynamicLibrary _loadLibrary() {
 
 List<String> _getLibraryPaths() {
   if (Platform.isMacOS) {
-    return ['kdf', 'mm2', 'libkdflib.dylib', 'PROCESS', 'EXECUTABLE'];
+    return macOsKdfLibraryPaths(Platform.resolvedExecutable);
   } else if (Platform.isIOS) {
     return ['libkdflib.dylib', 'PROCESS', 'EXECUTABLE'];
   } else if (Platform.isAndroid) {
@@ -301,15 +368,43 @@ List<String> _getLibraryPaths() {
       'PROCESS',
     ];
   } else if (Platform.isWindows) {
-    // Temporary solution to resolve the isssue where Rust libraries built for
-    // Windows will crash for devices using Nvidia GPUs. When no libraries are
-    // found, the SDK will attempt to use the KDF executable if present.
-    return [];
+    return windowsKdfLibraryPaths(Platform.resolvedExecutable);
   } else if (Platform.isLinux) {
-    return ['libkdflib.so', 'libkdflib_static.so'];
+    return linuxKdfLibraryPaths(Platform.resolvedExecutable);
   } else {
     throw UnsupportedError('Unsupported platform or KDF library not found');
   }
 }
+
+/// Flutter installs the verified Linux libraries in the bundle's lib directory.
+/// Resolve against the running executable, never the working directory or the
+/// system library search path. Both names refer to shared ELF libraries.
+@visibleForTesting
+List<String> linuxKdfLibraryPaths(String executablePath) => [
+  for (final name in ['libkdflib.so', 'libkdflib_static.so'])
+    path.posix.join(path.posix.dirname(executablePath), 'lib', name),
+];
+
+/// The verified Windows archive bundles kdflib.dll next to the application.
+/// Resolve it from that directory, never the working directory or DLL search
+/// path. Incompatible/missing libraries fail without executable transport.
+@visibleForTesting
+List<String> windowsKdfLibraryPaths(String executablePath) => [
+  path.windows.join(path.windows.dirname(executablePath), 'kdflib.dll'),
+];
+
+/// SwiftPM and CocoaPods embed the verified library in the app's Frameworks
+/// directory. Process symbols support builds that explicitly link KDF in;
+/// Mach-O executables from the old subprocess backend are not dylibs.
+@visibleForTesting
+List<String> macOsKdfLibraryPaths(String executablePath) => [
+  path.posix.join(
+    path.posix.dirname(path.posix.dirname(executablePath)),
+    'Frameworks',
+    'libkdflib.dylib',
+  ),
+  'PROCESS',
+  'EXECUTABLE',
+];
 
 ffi.DynamicLibrary get _library => _loadLibrary();

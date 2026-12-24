@@ -1,6 +1,6 @@
 {
   "api": {
-    "api_commit_hash": "f9632e0ec771668a6f21b37aede01a30110141cb",
+    "api_commit_hash": "bbe81f87c09a0ca273c5c2950d0df1e05d781599",
     "branch": "main",
     "fetch_at_build_enabled": true,
     "concurrent_downloads_enabled": true,
@@ -14,55 +14,57 @@
       "linux",
       "windows"
     ],
-    "source_urls": ["https://devbuilds.gleec.com", "https://nebula.decker.im"],
+    "source_urls": [
+      "https://devbuilds.gleec.com",
+      "https://nebula.decker.im"
+    ],
     "platforms": {
       "web": {
         "matching_pattern": "^(?:kdf_[a-f0-9]{7,40}-wasm|mm2_[a-f0-9]{7,40}-wasm|mm2-[a-f0-9]{7,40}-wasm)\\.zip$",
         "valid_zip_sha256_checksums": [
-          "a661362498a434ef29b4578bbab80edfc65086045cf19a3b8abb882f3d5e61f1"
+          "594debd6b875a6bebd69464538d696447c1c27ef7bfc5a9af9d3d3df8fac65e3"
         ],
         "path": "web/kdf/bin"
       },
       "ios": {
         "matching_pattern": "^(?:kdf_[a-f0-9]{7,40}-ios-aarch64|mm2_[a-f0-9]{7,40}-ios-aarch64|mm2-[a-f0-9]{7,40}-ios-aarch64-CI)\\.zip$",
         "valid_zip_sha256_checksums": [
-          "d59f17e446854d5de6fc57ac2831e89dc4c7ee7f1f9266a2abce1cfe9e21ec93"
+          "dca20a43d6540ce79079f122c80ad0232e3c55676979c42edcc795fb54a389cd"
         ],
         "path": "ios"
       },
       "macos": {
-        "matching_pattern": "^(?:kdf-macos-universal2-[a-f0-9]{7,40}|kdf_[a-f0-9]{7,40}-mac-universal)\\.zip$",
-        "matching_preference": ["kdf-macos-universal2-", "mac-universal"],
+        "matching_pattern": "^kdf-macos-universal2-[a-f0-9]{40}-native-v2\\.zip$",
         "valid_zip_sha256_checksums": [
-          "6dfc9149ac7b1017e518163788fe8c8a6d45c1270aae66cc74b83f8e20d34835"
+          "19b29fa899c21059bacfb6ce03a60998a8ad25c2b3ba5cd2d624d02b7d7b8ceb"
         ],
         "path": "macos/bin"
       },
       "android-armv7": {
         "matching_pattern": "^(?:kdf_[a-f0-9]{7,40}-android-armv7|mm2_[a-f0-9]{7,40}-android-armv7|mm2-[a-f0-9]{7,40}-android-armv7-CI)\\.zip$",
         "valid_zip_sha256_checksums": [
-          "4ed0faff8d258f1db77c5babeca24b0a861878ec3babc48fdff8558db0fe0e46"
+          "de32c0b57171d01c11af70970323b52fc7c9a773eecb60b8aaff5c327b95399d"
         ],
         "path": "android/app/src/main/cpp/libs/armeabi-v7a"
       },
       "android-aarch64": {
         "matching_pattern": "^(?:kdf_[a-f0-9]{7,40}-android-aarch64|mm2_[a-f0-9]{7,40}-android-aarch64|mm2-[a-f0-9]{7,40}-android-aarch64-CI)\\.zip$",
         "valid_zip_sha256_checksums": [
-          "661c98a26e846c9be5d3b387e0c82a7d5d043b61188deda643ec6a58db317d89"
+          "a2b379892544551d5685f3254c57a51d30a73c698d27d4177f6637747a0e9a26"
         ],
         "path": "android/app/src/main/cpp/libs/arm64-v8a"
       },
       "linux": {
-        "matching_pattern": "^(?:kdf_[a-f0-9]{7,40}-linux-x86-64|mm2_[a-f0-9]{7,40}-linux-x86-64|mm2-[a-f0-9]{7,40}-Linux-Release)\\.zip$",
+        "matching_pattern": "^kdf_[a-f0-9]{40}-linux-x86-64-native-v1\\.zip$",
         "valid_zip_sha256_checksums": [
-          "dac943647d2f307204a6a01a6a5c34e33c00e8695b88e1ceaf2a7893eba50ff2"
+          "a7a1a372380a47e0b8db9c4a97a1b04d360856ff34fafbb072bf4048663b991e"
         ],
         "path": "linux/bin"
       },
       "windows": {
         "matching_pattern": "^(?:kdf_[a-f0-9]{7,40}-win-x86-64|mm2_[a-f0-9]{7,40}-win-x86-64|mm2-[a-f0-9]{7,40}-Win64)\\.zip$",
         "valid_zip_sha256_checksums": [
-          "61b9b981744f6d252cb36dbdc125b9d98ee4896bede6053f19426c93a56004e6"
+          "b4a223f9a90c898df716c6df6e438e4078e9d05e97d412dff5688fd89357256a"
         ],
         "path": "windows/bin"
       }
@@ -71,7 +73,7 @@
   "coins": {
     "fetch_at_build_enabled": true,
     "update_commit_on_build": false,
-    "bundled_coins_repo_commit": "cc8249e85e54467bc2684c2712857711eab55fd2",
+    "bundled_coins_repo_commit": "43c696e9bb2626ebdd24c5b0a4e7e14c5dd9c4a7",
     "coins_repo_api_url": "https://api.github.com/repos/GLEECBTC/coins",
     "coins_repo_content_url": "https://raw.githubusercontent.com/GLEECBTC/coins",
     "coins_repo_branch": "master",

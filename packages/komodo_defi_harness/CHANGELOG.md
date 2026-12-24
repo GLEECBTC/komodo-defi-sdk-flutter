@@ -1,3 +1,7 @@
+## 0.3.0
+
+- Add Solana wallet replay, activation and process-backed fixtures.
+
 ## 0.2.0 (2026-10-28)
 
  - **FEAT**(routed-swap): scripted fixtures exercise quote, execution,

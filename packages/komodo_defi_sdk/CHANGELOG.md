@@ -1,3 +1,32 @@
+## 0.10.0
+
+- Add Solana wallet operations, wallet-scoped authorization and activation backoff.
+
+ - **FIX**(market-data): `fiatPrice`, `maybeFiatPrice` and `priceChange24h`
+   allow one attempt per price repository, and at least 3, as
+   `fiatPriceHistory` already did. A coin that only the last repository
+   prices is no longer left without a price when the ones before it fail.
+ - **FIX**(market-data): `fiatPriceHistory` keeps past days' prices across the
+   five-minute cache rotation, waits an hour before asking again for a past
+   day no repository priced, and prices today with the current price, falling
+   back to history when there is none. Results are sorted by date.
+ - **FIX**(market-data): combine partial history from fallback providers before
+   caching absent dates, preserving retries after provider failures or backoff.
+   Future dates remain unpriced, and requests crossing UTC midnight cannot
+   permanently cache an unfinished daily price.
+ - **FEAT**(config): `KomodoDefiSdkConfig.desktopDataDirectory` moves KDF's
+   data out of `Documents/.kdf` on Windows and Linux. Without it nothing
+   changes (#458).
+ - **FEAT**(activation): after three identical activation failures an asset
+   waits one minute, doubling up to 30, before KDF is asked again.
+   `KomodoDefiSdk.activationDeferral` reports the wait and
+   `resetActivationBackoff` ends it (#461).
+ - **FEAT**(config): `KomodoDefiSdkConfig.refreshSeedNodesInBackground`, off
+   by default. When on, an engine the SDK starts itself takes the last
+   fetched seed-node list, or the bundled one before the first fetch, instead
+   of waiting up to 15 seconds for the remote list, which refreshes in the
+   background for the next start. A remote engine keeps its own peers (#489).
+
 ## 0.9.0 (2026-10-28)
 
 Unpublished SDK 0.9.0 candidate; updated 4 November 2026 for accepted RC changes.
