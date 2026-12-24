@@ -3,6 +3,7 @@ import 'dart:isolate';
 
 import 'package:komodo_wallet_build_transformer/src/build_step.dart';
 import 'package:komodo_wallet_build_transformer/src/steps/github/github_api_provider.dart';
+import 'package:komodo_wallet_build_transformer/src/steps/github/github_content_client.dart';
 import 'package:komodo_wallet_build_transformer/src/steps/github/github_file_downloader.dart';
 import 'package:komodo_wallet_build_transformer/src/steps/models/build_config.dart';
 import 'package:komodo_wallet_build_transformer/src/steps/models/build_progress_message.dart';
@@ -53,6 +54,7 @@ class FetchCoinAssetsBuildStep extends BuildStep {
       repoContentUrl: config.updateCommitOnBuild
           ? config.effectiveContentUrl
           : config.coinsRepoContentUrl,
+      contentClient: GitHubContentClient(token: githubToken),
     );
 
     return FetchCoinAssetsBuildStep(

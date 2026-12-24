@@ -1,3 +1,13 @@
+## Unreleased
+
+ - **FIX**(assets): coin asset downloads retry HTTP 429 and 5xx answers and
+   dropped connections, up to 6 attempts over at least 135 seconds, and honour
+   `Retry-After` up to 2 minutes. One refused icon out of about 450 used to
+   fail the build. A 404 and other permanent errors still fail at once.
+ - **FIX**(assets): send the GitHub token with coin asset downloads, only over
+   HTTPS to `raw.githubusercontent.com` and `api.github.com`. CDN mirrors,
+   other absolute URLs and redirects to other hosts never receive it.
+
 ## 0.5.1 (2026-10-28)
 
  - **FIX**(github): keep authentication tokens out of failed API request logs.
