@@ -74,7 +74,8 @@ Flags:
 
 Environment:
 
-- `GITHUB_API_PUBLIC_READONLY_TOKEN` Optional; increases rate limits
+- `GITHUB_API_PUBLIC_READONLY_TOKEN` Optional; increases rate limits. Sent only
+  to `api.github.com` and, for coin assets, `raw.githubusercontent.com`
 - `OVERRIDE_DEFI_API_DOWNLOAD` Force `true` (always fetch) or `false` (always skip) regardless of state
 
 ## Troubleshooting

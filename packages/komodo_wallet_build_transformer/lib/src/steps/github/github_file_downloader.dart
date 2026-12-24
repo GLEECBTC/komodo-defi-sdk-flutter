@@ -4,8 +4,8 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:crypto/crypto.dart';
-import 'package:http/http.dart' as http;
 import 'package:komodo_wallet_build_transformer/src/steps/github/github_api_provider.dart';
+import 'package:komodo_wallet_build_transformer/src/steps/github/github_content_client.dart';
 import 'package:komodo_wallet_build_transformer/src/steps/models/build_progress_message.dart';
 import 'package:komodo_wallet_build_transformer/src/steps/models/coin_assets/github_download_event.dart';
 import 'package:komodo_wallet_build_transformer/src/steps/models/coin_assets/github_file_download_event.dart';
@@ -18,14 +18,17 @@ class GitHubFileDownloader {
   /// The [GitHubFileDownloader] class requires the [repoContentUrl]
   /// parameters to be provided during initialization. These parameters specify
   /// the API URL and content URL of the GitHub repository from which files will
-  /// be downloaded.
+  /// be downloaded. The [contentClient] fetches the files, without a GitHub
+  /// token by default.
   GitHubFileDownloader({
     required this.apiProvider,
     required this.repoContentUrl,
+    GitHubContentClient? contentClient,
     this.sendPort,
-  });
+  }) : contentClient = contentClient ?? GitHubContentClient();
 
   final GithubApiProvider apiProvider;
+  final GitHubContentClient contentClient;
   final String repoContentUrl;
   final SendPort? sendPort;
   static final _log = Logger('GitHubFileDownloader');
@@ -142,15 +145,7 @@ class GitHubFileDownloader {
 
     _log.fine('Fetching file content from: $fileContentUrl');
 
-    final response = await http.get(fileContentUrl);
-    if (response.statusCode != 200) {
-      throw Exception(
-        'Failed to download file: $fileContentUrl'
-        '[${response.statusCode}]: ${response.reasonPhrase}',
-      );
-    }
-
-    return response.body;
+    return (await contentClient.get(fileContentUrl)).body;
   }
 
   static Uri resolveFileContentUri({
@@ -384,7 +379,7 @@ class GitHubFileDownloader {
   ///
   /// Returns a [GitHubFileDownloadEvent] object containing the event type and
   /// the local path of the downloaded file.
-  static Future<GitHubFileDownloadEvent> downloadFile(
+  Future<GitHubFileDownloadEvent> downloadFile(
     GitHubFile item,
     String localDir,
   ) async {
@@ -404,12 +399,12 @@ class GitHubFileDownloader {
 
     try {
       _log.finer('Downloading icon for $coinName: ${item.downloadUrl}');
-      final fileResponse = await http.read(Uri.parse(item.downloadUrl));
-      if (fileResponse.isEmpty) {
+      final response = await contentClient.get(Uri.parse(item.downloadUrl));
+      if (response.bodyBytes.isEmpty) {
         throw Exception('Failed to download file: ${item.downloadUrl}');
       }
 
-      await File(outputPath).writeAsBytes(fileResponse.codeUnits);
+      await File(outputPath).writeAsBytes(response.bodyBytes);
       return GitHubFileDownloadEvent(
         event: GitHubDownloadEvent.downloaded,
         localPath: outputPath,
@@ -437,7 +432,7 @@ class GitHubFileDownloader {
   /// await for (GitHubFileDownloadEvent event in downloadStream) {
   /// }
   /// ```
-  static Stream<GitHubFileDownloadEvent> downloadFiles(
+  Stream<GitHubFileDownloadEvent> downloadFiles(
     List<GitHubFile> files,
     String localDir,
   ) async* {
